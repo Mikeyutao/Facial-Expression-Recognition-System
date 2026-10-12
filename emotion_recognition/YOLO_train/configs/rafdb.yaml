@@ -1,0 +1,29 @@
+# YOLO11 classification settings for RAF-DB.
+# Hyperparameters follow the best configuration reported in the thesis (Table 4.1).
+# Paths are relative to the repository root.
+
+model: yolo11m-cls.pt
+data: daaset/RAF-DB
+project: runs/yolo/rafdb
+
+epochs: 120
+batch: 96
+imgsz: 320
+
+optimizer: AdamW
+lr0: 0.002
+cos_lr: true
+warmup_epochs: 10
+dropout: 0.05
+amp: true
+
+auto_augment: randaugment
+degrees: 0.0
+scale: 0.25
+translate: 0.1
+shear: 0.0
+mixup: 0.0
+erasing: 0.2
+hsv_h: 0.015
+hsv_s: 0.4
+hsv_v: 0.4
