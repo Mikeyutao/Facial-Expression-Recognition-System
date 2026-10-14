@@ -25,7 +25,11 @@ import timm
 from tqdm import tqdm
 import albumentations as A
 from albumentations.pytorch import ToTensorV2
-from preprocess import AffectNetDataset
+try:
+    from .preprocess import AffectNetDataset
+except ImportError:
+    # Preserve direct execution from this directory: ``python train.py``.
+    from preprocess import AffectNetDataset
 import numpy as np
 import matplotlib.pyplot as plt
 import time
