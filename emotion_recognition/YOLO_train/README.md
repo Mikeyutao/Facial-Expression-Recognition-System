@@ -17,8 +17,46 @@ image / video / webcam
 | `labels.py` | Project class order, dataset folder-name aliases, and conversion of YOLO outputs to the project order |
 | `configs/rafdb.yaml` | Training settings for RAF-DB |
 | `configs/affectnet.yaml` | Training settings for AffectNet |
+| `train.py` | Baseline training from a configuration file |
+| `val.py` | Top-1 / Top-5 evaluation on the `val` and `test` splits |
+| `infer.py` | Expression probabilities for face images in the project order |
 
-Training, evaluation, export, and prediction scripts are added in later stages.
+Class-imbalance training, full evaluation metrics, ONNX export, and the batch prediction interface are added in later stages.
+
+## Usage
+
+Run the commands from the repository root. Relative paths are resolved against the repository root.
+
+Train with a configuration file. Command-line options (`--model`, `--data`, `--project`, `--name`, `--epochs`, `--batch`, `--imgsz`, `--device`, `--workers`, `--patience`) override the file:
+
+```bash
+python -m emotion_recognition.YOLO_train.train --config emotion_recognition/YOLO_train/configs/rafdb.yaml --device 0
+```
+
+Runs are written to `runs/yolo/<dataset>/train_<timestamp>/`, with the best checkpoint at `weights/best.pt`. The pretrained model named in the configuration (`yolo11m-cls.pt`) is downloaded by Ultralytics on first use.
+
+Evaluate a checkpoint on one or more splits:
+
+```bash
+python -m emotion_recognition.YOLO_train.val --weights runs/yolo/rafdb/<run>/weights/best.pt --data daaset/RAF-DB --split val test
+```
+
+AffectNet and Emotion-Domestic currently have no `test` split; the script reports the split folders it found instead of failing inside Ultralytics.
+
+Predict one aligned face image:
+
+```bash
+python -m emotion_recognition.YOLO_train.infer --weights runs/yolo/rafdb/<run>/weights/best.pt --image face.jpg
+```
+
+From Python, `predict_probs` accepts image paths or aligned BGR arrays from `align_face` and returns an `(N, 7)` array in the project order:
+
+```python
+from emotion_recognition.YOLO_train.infer import load_model, predict_probs
+
+model = load_model("runs/yolo/rafdb/<run>/weights/best.pt")
+probs = predict_probs(model, [aligned_face])
+```
 
 ## Data layout
 
