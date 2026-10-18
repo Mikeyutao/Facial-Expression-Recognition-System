@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the P0 runtime dependencies and imports for the M1-M4 modules."""
+"""Verify the runtime dependencies and imports for the integrated project."""
 
 from __future__ import annotations
 
@@ -45,6 +45,9 @@ PROJECT_MODULES = (
     "emotion_recognition.YOLO_train.labels",
     "emotion_recognition.backbone_train.preprocess",
     "emotion_recognition.backbone_train.train",
+    "evaluation.core",
+    "evaluation.dataset",
+    "evaluation.predictors",
 )
 
 
@@ -113,7 +116,7 @@ def main() -> int:
         print("Install or repair the dependencies, then run this command again.")
         return 1
 
-    print("PASS - P0 dependencies and M1-M4 modules are importable.")
+    print("PASS - dependencies and integrated project modules are importable.")
     return 0
 
 
