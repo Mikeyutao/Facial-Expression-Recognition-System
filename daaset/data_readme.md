@@ -56,6 +56,34 @@ daaset/
 
 Each split should contain only authorized data. Keep the held-out test split separate from model selection and hyperparameter tuning. When identity metadata is available, use subject-disjoint splits to reduce identity leakage.
 
+## Test data configuration
+
+`test_data_config.json` records the repository-relative test path, source folder
+names, and fixed class order for AffectNet, RAF-DB, and Emotion-Domestic. It
+does not contain dataset images or machine-specific absolute paths. RAF-DB's
+`Happiness` and `Sadness` folders are explicitly mapped to the project labels
+`Happy` and `Sad`; the lower-case Emotion-Domestic folders and `angry` alias
+are also mapped explicitly.
+
+Inspect a configuration without accessing dataset images:
+
+```bash
+python -m daaset.data_management.test_data_config --dataset raf-db
+```
+
+After placing an authorized dataset at its configured path, validate that all
+seven class folders exist, contain supported images, and follow the model's
+class-ID order:
+
+```bash
+python -m daaset.data_management.test_data_config \
+  --dataset raf-db \
+  --validate-data
+```
+
+Use the ordered `class_folders` values when a data loader must traverse source
+folders. Do not derive model class IDs from alphabetical directory order.
+
 ## Annotation and preprocessing notes
 
 - AffectNet provides face bounding boxes and 68 facial landmarks for annotated samples.

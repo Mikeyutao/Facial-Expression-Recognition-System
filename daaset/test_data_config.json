@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "class_order": [
+    "Neutral",
+    "Happy",
+    "Sad",
+    "Surprise",
+    "Fear",
+    "Disgust",
+    "Anger"
+  ],
+  "datasets": {
+    "affectnet": {
+      "display_name": "AffectNet",
+      "test_root": "daaset/AffectNet/test",
+      "class_folders": {
+        "Neutral": "Neutral",
+        "Happy": "Happy",
+        "Sad": "Sad",
+        "Surprise": "Surprise",
+        "Fear": "Fear",
+        "Disgust": "Disgust",
+        "Anger": "Anger"
+      }
+    },
+    "raf-db": {
+      "display_name": "RAF-DB",
+      "test_root": "daaset/RAF-DB/test",
+      "class_folders": {
+        "Neutral": "Neutral",
+        "Happy": "Happiness",
+        "Sad": "Sadness",
+        "Surprise": "Surprise",
+        "Fear": "Fear",
+        "Disgust": "Disgust",
+        "Anger": "Anger"
+      }
+    },
+    "emotion-domestic": {
+      "display_name": "Emotion-Domestic",
+      "test_root": "daaset/Emotion-Domestic/test",
+      "class_folders": {
+        "Neutral": "neutral",
+        "Happy": "happy",
+        "Sad": "sad",
+        "Surprise": "surprise",
+        "Fear": "fear",
+        "Disgust": "disgust",
+        "Anger": "angry"
+      }
+    }
+  }
+}
