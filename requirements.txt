@@ -22,3 +22,8 @@ tqdm>=4.66,<5
 # M3 YOLO classification baseline
 ultralytics>=8.3,<9
 
+# P2 model export and portable inference
+onnx>=1.17,<2
+onnxruntime>=1.20,<2
+onnxscript>=0.5,<1
+

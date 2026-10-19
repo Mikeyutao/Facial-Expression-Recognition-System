@@ -35,6 +35,9 @@ DEPENDENCIES = (
     Dependency("tensorboard", "tensorboard"),
     Dependency("tqdm", "tqdm"),
     Dependency("ultralytics", "ultralytics"),
+    Dependency("onnx", "onnx"),
+    Dependency("onnxruntime", "onnxruntime"),
+    Dependency("onnxscript", "onnxscript"),
 )
 
 
@@ -48,6 +51,8 @@ PROJECT_MODULES = (
     "evaluation.core",
     "evaluation.dataset",
     "evaluation.predictors",
+    "demo.combined.backend.runner",
+    "demo.combined.backend.visualization",
 )
 
 

@@ -2,7 +2,7 @@
 
 This repository contains the group implementation of a seven-class facial-expression recognition system. The planned pipeline detects and aligns faces with RetinaFace, classifies each aligned face with either YOLO11 or a transfer-learning CNN, and later exposes the selected model through a unified application.
 
-The repository is being developed in four rounds. P0 established the environment and module boundaries. P1 adds data preparation, face detection/alignment, YOLO and CNN training, and M5's unified model-evaluation interface. Unified image/video/webcam inference and the Gradio application remain P2-P3 work.
+The repository is being developed in four rounds. P0 established the environment and module boundaries. P1 added training and unified evaluation. P2 adds portable model inference and M5's unified image/video/webcam backend runner. The Gradio application remains P3 work.
 
 ## Current components
 
@@ -12,7 +12,7 @@ The repository is being developed in four rounds. P0 established the environment
 | M2 | RetinaFace network, detection, cropping and alignment | `Pytorch_Retinaface/`, `demo/combined/backend/` |
 | M3 | YOLO training, validation and inference | `emotion_recognition/YOLO_train/` |
 | M4 | CNN training, fine-tuning and domain adaptation | `emotion_recognition/backbone_train/` |
-| M5 | Environment setup and unified model evaluation | `env_check.py`, `evaluation/` |
+| M5 | Environment, unified evaluation, and backend runner | `env_check.py`, `evaluation/`, `demo/combined/backend/runner.py` |
 
 ## Shared model interface
 
@@ -113,13 +113,23 @@ python -m evaluation.cli --backend cnn --weights best_model.pth \
 
 Each run saves machine-readable metrics, per-sample predictions, per-class metrics, and raw/normalized confusion matrices. See `evaluation/README.md` for supported checkpoints and complete examples.
 
+## Unified backend runner (M5 P2)
+
+The command-line backend connects RetinaFace detection and five-point alignment to a YOLO, timm/CNN, or ONNX expression classifier. It supports a single image, a complete video, or a local webcam without Gradio:
+
+```bash
+python -m demo.combined.backend.runner --help
+```
+
+Annotated media and structured JSON/JSONL results can be written under `runs/inference/`. See `demo/combined/backend/README.md` for complete commands and backend-specific requirements.
+
 ## Current limitations
 
 - Dataset files are not included and must be obtained under their respective licences.
 - Model weights are not included.
 - The CNN training baseline still contains experiment-machine dataset and GPU settings. Update them before training.
 - P1 provides the evaluation code but no claimed benchmark numbers without the corresponding licensed datasets and trained checkpoints.
-- Unified image/video/webcam runners, final model selection, and Gradio integration are scheduled for P2-P3.
+- Final model selection, Gradio integration, and end-to-end demonstration are scheduled for P3.
 - Expression predictions describe visible facial appearance and must not be treated as a reliable measurement of a person's internal emotional state.
 
 ## Development rounds
