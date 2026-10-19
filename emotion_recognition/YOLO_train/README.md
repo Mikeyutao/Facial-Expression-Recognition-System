@@ -20,8 +20,12 @@ image / video / webcam
 | `train.py` | Baseline training from a configuration file |
 | `val.py` | Top-1 / Top-5 evaluation on the `val` and `test` splits |
 | `infer.py` | Expression probabilities for face images in the project order |
+| `losses.py` | Focal loss, inverse-frequency class weights, and sampler weights |
+| `trainer.py` | Ultralytics classification trainer with weighted sampling and a configurable loss |
+| `configs/emotion_domestic.yaml` | Training settings for Emotion-Domestic |
+| `configs/ablation/*.yaml` | Class-imbalance ablation on Emotion-Domestic |
 
-Class-imbalance training, full evaluation metrics, ONNX export, and the batch prediction interface are added in later stages.
+Full evaluation metrics come from the shared `evaluation/` module. ONNX export and the batch prediction interface are added in a later stage.
 
 ## Usage
 
@@ -57,6 +61,54 @@ from emotion_recognition.YOLO_train.infer import load_model, predict_probs
 model = load_model("runs/yolo/rafdb/<run>/weights/best.pt")
 probs = predict_probs(model, [aligned_face])
 ```
+
+## Class-imbalance training
+
+The training sets are strongly imbalanced (Emotion-Domestic: about 24,000 `Happy` against 1,600 `Fear` images). An optional `imbalance` block in a configuration selects how training compensates:
+
+```yaml
+imbalance:
+  sampler: true          # WeightedRandomSampler with inverse class-frequency weights
+  loss: focal_weighted   # ce | weighted_ce | focal | focal_weighted
+  focal_gamma: 2.0
+  label_smoothing: 0.0
+```
+
+| `loss` | Definition |
+| --- | --- |
+| `ce` | Cross-entropy (Ultralytics default) |
+| `weighted_ce` | Cross-entropy with inverse-frequency class weights, normalized to a mean of 1 |
+| `focal` | Focal loss, `(1 - p_t)^gamma * CE` |
+| `focal_weighted` | Focal loss with the same class weights |
+
+Focal loss, class weights, and sampler weights use the same definitions as the CNN branch (`emotion_recognition/backbone_train/train_2.py`). Class counts are taken from the training split in the YOLO class-ID order, so the weights line up with the model outputs. Without an `imbalance` block, training uses the standard Ultralytics trainer. Imbalance training supports one device only.
+
+The same options are available on the command line (`--loss`, `--sampler` / `--no-sampler`, `--focal-gamma`):
+
+```bash
+python -m emotion_recognition.YOLO_train.train --config emotion_recognition/YOLO_train/configs/emotion_domestic.yaml --loss focal --sampler --device 0
+```
+
+### Ablation
+
+`configs/ablation/` holds five configurations that inherit `emotion_domestic.yaml` through `base:` and change only the `imbalance` block:
+
+| Config | Sampler | Loss |
+| --- | --- | --- |
+| `ce.yaml` | no | `ce` |
+| `weighted_ce.yaml` | no | `weighted_ce` |
+| `sampler.yaml` | yes | `ce` |
+| `focal.yaml` | no | `focal` (gamma 2) |
+| `focal_weighted.yaml` | no | `focal_weighted` (gamma 2) |
+
+Train each configuration, then evaluate every checkpoint on the same split with the shared evaluation module, which reports Accuracy, Macro Recall, Macro F1, per-class metrics, and confusion matrices:
+
+```bash
+python -m emotion_recognition.YOLO_train.train --config emotion_recognition/YOLO_train/configs/ablation/focal.yaml --device 0
+python -m evaluation.cli --backend yolo --weights runs/yolo/ablation/focal/weights/best.pt --data daaset/Emotion-Domestic/val --dataset-name Emotion-Domestic-val --output runs/evaluation/yolo-ablation-focal
+```
+
+Macro F1 and per-class recall are the main comparison metrics, because accuracy is dominated by the majority classes. Cross-dataset results are obtained by pointing `--data` at another dataset's split.
 
 ## Data layout
 

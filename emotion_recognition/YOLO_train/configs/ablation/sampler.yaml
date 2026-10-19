@@ -1,0 +1,10 @@
+# Class-imbalance ablation on Emotion-Domestic: weighted random sampling with cross-entropy
+# All other settings come from the base configuration.
+
+base: ../emotion_domestic.yaml
+project: runs/yolo/ablation
+name: sampler
+
+imbalance:
+  sampler: true
+  loss: ce
