@@ -84,6 +84,28 @@ python -m daaset.data_management.test_data_config \
 Use the ordered `class_folders` values when a data loader must traverse source
 folders. Do not derive model class IDs from alphabetical directory order.
 
+## Cross-dataset input consistency
+
+Run the P3 consistency check after editing a dataset configuration or before a
+cross-dataset evaluation:
+
+```bash
+python -m daaset.data_management.dataset_consistency
+```
+
+The command verifies that the M1 dataset configuration, the shared YOLO label
+mapping, and the unified evaluation reader use the same class IDs and supported
+image extensions. By default it checks configuration only, so licensed dataset
+files are not required. To inspect locally available test folders and compare
+the samples discovered by both readers, add `--validate-data`:
+
+```bash
+python -m daaset.data_management.dataset_consistency --validate-data
+```
+
+Use repeated `--dataset` options to check a subset, for example
+`--dataset affectnet --dataset raf-db`.
+
 ## Annotation and preprocessing notes
 
 - AffectNet provides face bounding boxes and 68 facial landmarks for annotated samples.
