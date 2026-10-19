@@ -1,0 +1,11 @@
+# Class-imbalance ablation on Emotion-Domestic: focal loss (gamma = 2) with class weights
+# All other settings come from the base configuration.
+
+base: ../emotion_domestic.yaml
+project: runs/yolo/ablation
+name: focal_weighted
+
+imbalance:
+  sampler: false
+  loss: focal_weighted
+  focal_gamma: 2.0

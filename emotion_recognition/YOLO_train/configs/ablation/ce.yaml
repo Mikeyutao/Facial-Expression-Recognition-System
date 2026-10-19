@@ -1,0 +1,10 @@
+# Class-imbalance ablation on Emotion-Domestic: cross-entropy baseline
+# All other settings come from the base configuration.
+
+base: ../emotion_domestic.yaml
+project: runs/yolo/ablation
+name: ce
+
+imbalance:
+  sampler: false
+  loss: ce

@@ -1,0 +1,10 @@
+# Class-imbalance ablation on Emotion-Domestic: inverse-frequency weighted cross-entropy
+# All other settings come from the base configuration.
+
+base: ../emotion_domestic.yaml
+project: runs/yolo/ablation
+name: weighted_ce
+
+imbalance:
+  sampler: false
+  loss: weighted_ce
