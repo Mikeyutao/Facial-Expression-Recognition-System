@@ -24,8 +24,10 @@ image / video / webcam
 | `trainer.py` | Ultralytics classification trainer with weighted sampling and a configurable loss |
 | `configs/emotion_domestic.yaml` | Training settings for Emotion-Domestic |
 | `configs/ablation/*.yaml` | Class-imbalance ablation on Emotion-Domestic |
+| `export.py` | ONNX export with the shared CNN/ONNX model interface |
+| `experiments.py` | Experiment command plan and result tables for the ablation and cross-dataset tests |
 
-Full evaluation metrics come from the shared `evaluation/` module. ONNX export and the batch prediction interface are added in a later stage.
+Full evaluation metrics come from the shared `evaluation/` module. The batch prediction interface used by the backend runner is `evaluation.predictors.YoloPredictor`, which wraps `infer.predict_probs`.
 
 ## Usage
 
@@ -109,6 +111,47 @@ python -m evaluation.cli --backend yolo --weights runs/yolo/ablation/focal/weigh
 ```
 
 Macro F1 and per-class recall are the main comparison metrics, because accuracy is dominated by the majority classes. Cross-dataset results are obtained by pointing `--data` at another dataset's split.
+
+## ONNX export
+
+A plain Ultralytics ONNX export expects RGB input scaled to `[0, 1]` and returns probabilities in alphabetical folder order. `export.py` wraps the network so the ONNX model follows the same interface as the CNN models and the shared ONNX backend (`evaluation.predictors.OnnxPredictor`):
+
+| | Convention |
+| --- | --- |
+| Input `input` | float32 RGB `(N, 3, 224, 224)`, ImageNet mean/std normalized |
+| Output `output` | `(N, 7)` probabilities in the project class order |
+| Batch | dynamic |
+
+```bash
+python -m emotion_recognition.YOLO_train.export --weights runs/yolo/rafdb/baseline/weights/best.pt
+```
+
+The model is written next to the checkpoint (`best.onnx`) unless `--output` is given. After export, the script compares ONNX Runtime and PyTorch outputs on random inputs, and on `--verify-images` if given, and fails if they differ by more than `1e-4`.
+
+The exported model runs in the backend runner without any YOLO-specific code:
+
+```bash
+python -m demo.combined.backend.runner --mode image --input face.jpg --output runs/inference/result.jpg --detector-weights Pytorch_Retinaface/trained_models/mobilenet0.25_Final.pth --expression-backend onnx --expression-weights runs/yolo/rafdb/baseline/weights/best.onnx
+```
+
+The `.pt` checkpoint can be used directly with `--expression-backend yolo`.
+
+## Experiments
+
+`experiments.py plan` prints every training, evaluation, and export command with fixed run names; `experiments.py summarize` collects the `evaluation.cli` reports into tables:
+
+```bash
+python -m emotion_recognition.YOLO_train.experiments plan --device 0
+python -m emotion_recognition.YOLO_train.experiments summarize
+```
+
+The plan covers:
+
+- the five class-imbalance ablations on Emotion-Domestic, evaluated on `daaset/Emotion-Domestic/val`;
+- a 3x3 cross-dataset test: baselines trained on AffectNet, RAF-DB, and Emotion-Domestic, each evaluated on `daaset/AffectNet/val`, `daaset/RAF-DB/test`, and `daaset/Emotion-Domestic/val` (AffectNet and Emotion-Domestic have no separate test split). The `ce` ablation uses the Emotion-Domestic baseline settings, so its weights serve as that baseline;
+- ONNX export of the three baselines.
+
+`summarize` writes `results/README.md` (ablation table with per-class recall, cross-dataset Macro F1 and Accuracy matrices), CSV versions of each table, and the normalized confusion matrices under `results/figures/`. Experiments that have not been run are shown as `-` and listed on the console. Ultralytics appends a number to a run name that already exists (for example `baseline2`); remove or rename old runs before repeating an experiment.
 
 ## Data layout
 
