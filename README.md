@@ -10,7 +10,7 @@ The repository is being developed in four rounds. P0 established the environment
 | --- | --- | --- |
 | M1 | Dataset guidance, cleaning, balancing and statistics | `daaset/` |
 | M2 | RetinaFace network, detection, cropping and alignment | `Pytorch_Retinaface/`, `demo/combined/backend/` |
-| M3 | YOLO training, validation and inference | `emotion_recognition/YOLO_train/` |
+| M3 | YOLO training, class-imbalance experiments, inference and ONNX export | `emotion_recognition/YOLO_train/` |
 | M4 | CNN training, fine-tuning and domain adaptation | `emotion_recognition/backbone_train/` |
 | M5 | Environment, unified evaluation, and backend runner | `env_check.py`, `evaluation/`, `demo/combined/backend/runner.py` |
 
