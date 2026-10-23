@@ -1,0 +1,42 @@
+# Complete Gradio demo and P3 acceptance
+
+The Gradio application is a UI adapter around `UnifiedRunner`. It does not contain a second inference implementation or hard-coded machine paths. Supply one RetinaFace checkpoint and one final expression checkpoint when launching it.
+
+## Launch
+
+```bash
+python -m demo.combined.gradio_app \
+  --detector-weights Pytorch_Retinaface/trained_models/mobilenet0.25_Final.pth \
+  --expression-backend onnx \
+  --expression-weights models/final-expression.onnx \
+  --server-name 127.0.0.1 \
+  --server-port 7860
+```
+
+Use `--expression-backend yolo` with a classification `.pt` checkpoint, or `--expression-backend cnn` with `--architecture` and the matching PyTorch checkpoint. Image and webcam components exchange RGB arrays with Gradio; the boundary adapter converts them correctly for the BGR backend. Videos are written to unique files under `runs/gradio/`.
+
+## End-to-end acceptance and demonstration video
+
+The acceptance command runs the same production path without opening a web browser. When `--video` is supplied, the annotated output is the demonstration video.
+
+```bash
+python -m demo.combined.e2e_validation \
+  --detector-weights Pytorch_Retinaface/trained_models/mobilenet0.25_Final.pth \
+  --expression-backend onnx \
+  --expression-weights models/final-expression.onnx \
+  --image demo/test_data/image.jpg \
+  --video demo/test_data/video.mp4 \
+  --output-dir runs/p3-acceptance
+```
+
+Successful execution writes:
+
+- `e2e/annotated-image.jpg` and its JSON result;
+- a uniquely named annotated demonstration video and JSONL frame results;
+- `e2e/e2e-report.json` containing the exact model paths, environment and summaries.
+
+The acceptance command fails if the annotated files are empty, the image has no
+classified face, or the demonstration video has no detected faces. Use media
+that visibly contains at least one face.
+
+The repository does not include licensed datasets or trained weights, so real accuracy figures and a meaningful demo artifact must be generated with the team's final checkpoints. Tests use controlled doubles for camera lifecycle and UI contracts rather than claiming a physical-camera result.

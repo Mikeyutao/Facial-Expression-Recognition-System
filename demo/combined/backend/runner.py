@@ -22,7 +22,7 @@ from evaluation.predictors import CnnPredictor, OnnxPredictor, YoloPredictor
 
 from .face_detection import prepare_detector
 from .pipeline import iter_video_frames, iter_webcam_frames, process_image_input
-from .visualization import annotate_frame
+from .result_mapping import render_frame_result
 
 
 class UnifiedRunner:
@@ -84,6 +84,13 @@ class UnifiedRunner:
             }
         return result
 
+    def annotate(self, frame_result: dict[str, Any]) -> np.ndarray:
+        """Render one result through the P3 multi-face visualization adapter."""
+        return render_frame_result(
+            frame_result,
+            vis_thres=float(getattr(self.detector_args, "vis_thres", 0.6)),
+        )
+
     def process_image(
         self,
         *,
@@ -141,7 +148,7 @@ class UnifiedRunner:
     def run_image(self, image_path: str | Path, output_path: str | Path) -> dict[str, Any]:
         result = self.process_image(image_path=image_path)
         output = _prepare_output_path(output_path)
-        if not cv2.imwrite(str(output), annotate_frame(result)):
+        if not cv2.imwrite(str(output), self.annotate(result)):
             raise OSError(f"Could not write output image: {output}")
         summary = frame_summary(result)
         summary["output_path"] = str(output)
@@ -158,7 +165,7 @@ class UnifiedRunner:
         try:
             with jsonl_path.open("w", encoding="utf-8") as jsonl:
                 for result in stream:
-                    annotated = annotate_frame(result)
+                    annotated = self.annotate(result)
                     if writer is None:
                         fps = float(result.get("media_fps") or 25.0)
                         writer = _open_video_writer(output, annotated.shape[1], annotated.shape[0], fps)
@@ -203,7 +210,7 @@ class UnifiedRunner:
         stream = self.iter_webcam(**kwargs)
         try:
             for result in stream:
-                annotated = annotate_frame(result)
+                annotated = self.annotate(result)
                 if output is not None and writer is None:
                     writer = _open_video_writer(output, annotated.shape[1], annotated.shape[0], 25.0)
                 if writer is not None:

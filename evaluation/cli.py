@@ -8,14 +8,14 @@ from pathlib import Path
 
 from .core import evaluate_samples, save_report
 from .dataset import collect_image_samples
-from .predictors import CnnPredictor, YoloPredictor
+from .predictors import CnnPredictor, OnnxPredictor, YoloPredictor
 
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(
-        description="Evaluate a YOLO or timm/CNN expression model with one metric definition"
+        description="Evaluate a YOLO, timm/CNN, or ONNX model with one metric definition"
     )
-    parser.add_argument("--backend", required=True, choices=("yolo", "cnn"))
+    parser.add_argument("--backend", required=True, choices=("yolo", "cnn", "onnx"))
     parser.add_argument("--weights", required=True, help="Model checkpoint")
     parser.add_argument("--data", required=True, help="One split containing seven class folders")
     parser.add_argument("--output", help="Report directory")
@@ -32,6 +32,8 @@ def parse_args(argv=None):
 def build_predictor(args):
     if args.backend == "yolo":
         return YoloPredictor(args.weights, args.image_size, args.device)
+    if args.backend == "onnx":
+        return OnnxPredictor(args.weights, args.image_size, args.device)
     if not args.architecture:
         raise ValueError("--architecture is required when --backend cnn")
     return CnnPredictor(

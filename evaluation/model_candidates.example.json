@@ -1,0 +1,29 @@
+{
+  "root": "..",
+  "candidates": [
+    {
+      "name": "yolo-rafdb",
+      "backend": "onnx",
+      "weights": "runs/yolo/rafdb/best.onnx",
+      "image_size": 224,
+      "device": "cpu",
+      "reports": {
+        "RAF-DB": "runs/evaluation/yolo/cross/rafdb__rafdb",
+        "AffectNet": "runs/evaluation/yolo/cross/rafdb__affectnet",
+        "Emotion-Domestic": "runs/evaluation/yolo/cross/rafdb__emotion_domestic"
+      }
+    },
+    {
+      "name": "cnn-domain-adaptation",
+      "backend": "onnx",
+      "weights": "runs/cnn/domain-adaptation/best.onnx",
+      "image_size": 224,
+      "device": "cpu",
+      "reports": {
+        "RAF-DB": "runs/evaluation/cnn/cross/dann__rafdb",
+        "AffectNet": "runs/evaluation/cnn/cross/dann__affectnet",
+        "Emotion-Domestic": "runs/evaluation/cnn/cross/dann__emotion_domestic"
+      }
+    }
+  ]
+}

@@ -38,6 +38,7 @@ DEPENDENCIES = (
     Dependency("onnx", "onnx"),
     Dependency("onnxruntime", "onnxruntime"),
     Dependency("onnxscript", "onnxscript"),
+    Dependency("gradio", "gradio"),
 )
 
 
@@ -53,6 +54,8 @@ PROJECT_MODULES = (
     "evaluation.predictors",
     "demo.combined.backend.runner",
     "demo.combined.backend.visualization",
+    "demo.combined.gradio_app",
+    "evaluation.model_selection",
 )
 
 
