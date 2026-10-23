@@ -2,7 +2,7 @@
 
 This repository contains the group implementation of a seven-class facial-expression recognition system. The planned pipeline detects and aligns faces with RetinaFace, classifies each aligned face with either YOLO11 or a transfer-learning CNN, and later exposes the selected model through a unified application.
 
-The repository is being developed in four rounds. P0 established the environment and module boundaries. P1 added training and unified evaluation. P2 adds portable model inference and M5's unified image/video/webcam backend runner. The Gradio application remains P3 work.
+The repository is being developed in four rounds. P0 established the environment and module boundaries. P1 added training and unified evaluation. P2 added portable model inference and the unified backend runner. P3 adds experiment comparison, final-model selection tooling, multi-face visualization, and a complete Gradio application.
 
 ## Current components
 
@@ -12,7 +12,7 @@ The repository is being developed in four rounds. P0 established the environment
 | M2 | RetinaFace network, detection, cropping and alignment | `Pytorch_Retinaface/`, `demo/combined/backend/` |
 | M3 | YOLO training, class-imbalance experiments, inference and ONNX export | `emotion_recognition/YOLO_train/` |
 | M4 | CNN training, fine-tuning and domain adaptation | `emotion_recognition/backbone_train/` |
-| M5 | Environment, unified evaluation, and backend runner | `env_check.py`, `evaluation/`, `demo/combined/backend/runner.py` |
+| M5 | Environment, unified evaluation, model selection, backend runner and Gradio integration | `env_check.py`, `evaluation/`, `demo/combined/backend/runner.py`, `demo/combined/gradio_app.py` |
 
 ## Shared model interface
 
@@ -123,13 +123,26 @@ python -m demo.combined.backend.runner --help
 
 Annotated media and structured JSON/JSONL results can be written under `runs/inference/`. See `demo/combined/backend/README.md` for complete commands and backend-specific requirements.
 
+## Gradio demonstration (M5 P3)
+
+The Gradio interface supports uploaded images, uploaded videos and browser webcam streaming. It uses the same detector, classifier and multi-face result mapping as the command-line runner:
+
+```bash
+python -m demo.combined.gradio_app \
+  --detector-weights Pytorch_Retinaface/trained_models/mobilenet0.25_Final.pth \
+  --expression-backend onnx \
+  --expression-weights models/final-expression.onnx
+```
+
+Run `python -m demo.combined.e2e_validation --help` for the reproducible image/video acceptance command. Full examples are documented in `demo/combined/README.md`.
+
 ## Current limitations
 
 - Dataset files are not included and must be obtained under their respective licences.
 - Model weights are not included.
 - The CNN training baseline still contains experiment-machine dataset and GPU settings. Update them before training.
 - P1 provides the evaluation code but no claimed benchmark numbers without the corresponding licensed datasets and trained checkpoints.
-- Final model selection, Gradio integration, and end-to-end demonstration are scheduled for P3.
+- A final model cannot be named until all candidates have real reports for the same licensed test splits; `evaluation.model_selection` enforces this requirement.
 - Expression predictions describe visible facial appearance and must not be treated as a reliable measurement of a person's internal emotional state.
 
 ## Development rounds

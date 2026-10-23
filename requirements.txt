@@ -27,3 +27,6 @@ onnx>=1.17,<2
 onnxruntime>=1.20,<2
 onnxscript>=0.5,<1
 
+# P3 interactive demonstration
+gradio>=6.0,<7
+

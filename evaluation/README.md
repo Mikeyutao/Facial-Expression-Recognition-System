@@ -32,6 +32,20 @@ python -m evaluation.cli \
 
 Standard timm checkpoints, training checkpoints containing `model_state_dict` or EMA weights, and DANN checkpoints containing a `backbone` are supported. For DANN evaluation, pass its timm backbone architecture.
 
+## ONNX
+
+Exported models that follow the project `(N, 3, H, W) -> (N, 7)` interface can
+be evaluated directly:
+
+```bash
+python -m evaluation.cli \
+  --backend onnx \
+  --weights models/expression.onnx \
+  --data daaset/RAF-DB/test \
+  --dataset-name RAF-DB-test \
+  --output runs/evaluation/onnx-rafdb
+```
+
 Each run writes:
 
 - `metrics.json`
@@ -41,3 +55,20 @@ Each run writes:
 - `confusion_matrix_normalized.csv` and `confusion_matrix_normalized.png`
 
 Run the same command against another split or dataset to perform a cross-dataset test. Real results are only produced when the corresponding checkpoint and licensed dataset are available; the repository does not include either.
+
+## Final model comparison and selection (P3)
+
+After every candidate has been evaluated on the same datasets, copy
+`model_candidates.example.json` to `model_candidates.json`, replace its paths,
+and run:
+
+```bash
+python -m evaluation.model_selection \
+  --manifest evaluation/model_candidates.json \
+  --output runs/final-selection
+```
+
+The generated table contains mean Accuracy, mean and worst-dataset Macro F1,
+model size, median single-face latency and FPS. See
+`FINAL_MODEL_SELECTION.md` for the non-fabrication rule and deterministic
+selection policy.
