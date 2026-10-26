@@ -88,7 +88,7 @@ class ImbalanceCriterionTests(unittest.TestCase):
         self.assertIsNotNone(loss.grad_fn)
         value = items["loss"] if isinstance(items, dict) else items
         self.assertFalse(value.requires_grad)
-        self.assertAlmostEqual(float(value), float(loss))
+        self.assertAlmostEqual(value.item(), loss.detach().item())
 
 
 class ImbalanceConfigTests(unittest.TestCase):
