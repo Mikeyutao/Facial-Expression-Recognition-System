@@ -64,7 +64,7 @@ def build_export_model(weights):
     return ProjectInterfaceModel(network, yolo.names).eval()
 
 
-def export_onnx(model, output_path, imgsz=224, opset=17):
+def export_onnx(model, output_path, imgsz=224, opset=18):
     """Export ``model`` to ONNX with a dynamic batch dimension."""
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -72,16 +72,30 @@ def export_onnx(model, output_path, imgsz=224, opset=17):
     kwargs = dict(
         export_params=True,
         opset_version=opset,
-        do_constant_folding=True,
         input_names=[INPUT_NAME],
         output_names=[OUTPUT_NAME],
-        dynamic_axes={INPUT_NAME: {0: "batch_size"}, OUTPUT_NAME: {0: "batch_size"}},
     )
     with torch.no_grad():
         try:
-            torch.onnx.export(model, dummy, str(output_path), dynamo=False, **kwargs)
-        except TypeError:  # torch versions without the dynamo argument
-            torch.onnx.export(model, dummy, str(output_path), **kwargs)
+            dynamic_batch = torch.export.Dim("batch_size")
+            torch.onnx.export(
+                model,
+                (dummy,),
+                str(output_path),
+                dynamo=True,
+                dynamic_shapes=({0: dynamic_batch},),
+                **kwargs,
+            )
+        except (AttributeError, TypeError):
+            # PyTorch 2.3 uses the legacy exporter and dynamic_axes API.
+            torch.onnx.export(
+                model,
+                dummy,
+                str(output_path),
+                do_constant_folding=True,
+                dynamic_axes={INPUT_NAME: {0: "batch_size"}, OUTPUT_NAME: {0: "batch_size"}},
+                **kwargs,
+            )
     return output_path
 
 
@@ -128,7 +142,7 @@ def parse_args(argv=None):
     parser.add_argument("--weights", required=True, help="Trained checkpoint (best.pt)")
     parser.add_argument("--output", help="ONNX file; defaults to the checkpoint path with .onnx")
     parser.add_argument("--imgsz", type=int, default=224)
-    parser.add_argument("--opset", type=int, default=17)
+    parser.add_argument("--opset", type=int, default=18)
     parser.add_argument("--verify-images", nargs="*", default=[],
                         help="Images used to compare PyTorch and ONNX outputs (random inputs are always checked)")
     return parser.parse_args(argv)

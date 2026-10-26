@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import gc
 import json
 import tempfile
 import unittest
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -139,14 +141,23 @@ class GradioAdapterTests(unittest.TestCase):
             self.assertEqual(summary["frames"], 2)
 
     def test_complete_app_builds_three_input_modes(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        # Gradio/AnyIO may defer cleanup of temporary event loops until garbage
+        # collection when a Blocks instance is inspected without being launched.
+        # Keep the third-party ResourceWarning local to this configuration-only test.
+        with warnings.catch_warnings(), tempfile.TemporaryDirectory() as tmp:
+            warnings.filterwarnings("ignore", category=ResourceWarning)
             controller = GradioController(FakeRunner(), output_dir=tmp)
             app = create_app(controller, AppInfo("detector.pth", "onnx", "expression.onnx"))
-            config = app.get_config_file()
-            component_types = [component["type"] for component in config["components"]]
-            self.assertIn("tabs", component_types)
-            self.assertGreaterEqual(component_types.count("image"), 4)
-            self.assertGreaterEqual(component_types.count("video"), 2)
+            try:
+                config = app.get_config_file()
+                component_types = [component["type"] for component in config["components"]]
+                self.assertIn("tabs", component_types)
+                self.assertGreaterEqual(component_types.count("image"), 4)
+                self.assertGreaterEqual(component_types.count("video"), 2)
+            finally:
+                app.close()
+                del app
+                gc.collect()
 
 
 if __name__ == "__main__":

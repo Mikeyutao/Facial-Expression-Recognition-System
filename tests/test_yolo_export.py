@@ -38,7 +38,8 @@ class TinyClassifier(nn.Module):
         self.last_input = None
 
     def forward(self, x):
-        self.last_input = x
+        if not torch.compiler.is_compiling():
+            self.last_input = x
         logits = self.linear(self.conv(x).mean(dim=(2, 3)))
         return logits.softmax(1), logits
 
