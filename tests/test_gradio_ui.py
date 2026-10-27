@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+from argparse import Namespace
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 
@@ -16,6 +18,7 @@ from demo.combined.gradio_app import (
     analyze_video,
     analyze_webcam_frame,
     face_cards_html,
+    launch_app,
     model_card_html,
     video_stats_html,
 )
@@ -104,6 +107,28 @@ class SummaryTests(unittest.TestCase):
 
 
 class WrapperTests(unittest.TestCase):
+    def test_launch_helper_always_passes_theme_and_css(self):
+        app = MagicMock()
+        queued = app.queue.return_value
+        expected = object()
+        queued.launch.return_value = expected
+        args = Namespace(server_name="127.0.0.1", server_port=7860, share=False)
+        theme = object()
+        with patch("demo.combined.gradio_app.build_theme", return_value=theme):
+            result = launch_app(app, args, prevent_thread_lock=True)
+
+        self.assertIs(result, expected)
+        app.queue.assert_called_once_with(default_concurrency_limit=1)
+        queued.launch.assert_called_once_with(
+            server_name="127.0.0.1",
+            server_port=7860,
+            share=False,
+            show_error=True,
+            prevent_thread_lock=True,
+            theme=theme,
+            css=__import__("demo.combined.gradio_app", fromlist=["APP_CSS"]).APP_CSS,
+        )
+
     def test_wrappers_keep_controller_outputs_and_add_cards(self):
         with tempfile.TemporaryDirectory() as tmp:
             controller = GradioController(StubRunner([face("Happy", HAPPY)]), output_dir=tmp)

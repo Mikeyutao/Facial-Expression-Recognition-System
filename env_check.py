@@ -39,6 +39,7 @@ DEPENDENCIES = (
     Dependency("onnxruntime", "onnxruntime"),
     Dependency("onnxscript", "onnxscript"),
     Dependency("gradio", "gradio"),
+    Dependency("imageio-ffmpeg", "imageio_ffmpeg"),
 )
 
 
@@ -55,6 +56,7 @@ PROJECT_MODULES = (
     "demo.combined.backend.runner",
     "demo.combined.backend.visualization",
     "demo.combined.gradio_app",
+    "demo.combined.backend.video_encoding",
     "evaluation.model_selection",
 )
 

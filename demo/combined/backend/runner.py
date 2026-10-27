@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 import time
 from typing import Any, Iterator, Sequence
+import uuid
 
 import cv2
 import numpy as np
@@ -23,6 +24,7 @@ from evaluation.predictors import CnnPredictor, OnnxPredictor, YoloPredictor
 from .face_detection import prepare_detector
 from .pipeline import iter_video_frames, iter_webcam_frames, process_image_input
 from .result_mapping import render_frame_result
+from .video_encoding import transcode_browser_mp4
 
 
 class UnifiedRunner:
@@ -157,31 +159,54 @@ class UnifiedRunner:
 
     def run_video(self, video_path: str | Path, output_path: str | Path) -> dict[str, Any]:
         output = _prepare_output_path(output_path)
+        browser_mp4 = output.suffix.lower() == ".mp4"
+        staging_video = (
+            output.with_name(f".{output.stem}.opencv-{uuid.uuid4().hex}.mp4")
+            if browser_mp4
+            else output
+        )
         writer = None
         jsonl_path = output.with_suffix(output.suffix + ".jsonl")
+        staging_jsonl = jsonl_path.with_name(
+            f".{jsonl_path.name}.tmp-{uuid.uuid4().hex}"
+        )
         frames = detection_frames = face_count = 0
         started = time.perf_counter()
         stream = self.iter_video(video_path)
         try:
-            with jsonl_path.open("w", encoding="utf-8") as jsonl:
-                for result in stream:
-                    annotated = self.annotate(result)
-                    if writer is None:
-                        fps = float(result.get("media_fps") or 25.0)
-                        writer = _open_video_writer(output, annotated.shape[1], annotated.shape[0], fps)
-                    writer.write(annotated)
-                    frames += 1
-                    detection_frames += int(bool(result["is_detection_frame"]))
-                    face_count += len(result.get("faces", []))
-                    jsonl.write(json.dumps(frame_summary(result), ensure_ascii=False) + "\n")
+            try:
+                with staging_jsonl.open("w", encoding="utf-8") as jsonl:
+                    for result in stream:
+                        annotated = self.annotate(result)
+                        if writer is None:
+                            fps = float(result.get("media_fps") or 25.0)
+                            writer = _open_video_writer(
+                                staging_video, annotated.shape[1], annotated.shape[0], fps
+                            )
+                        writer.write(annotated)
+                        frames += 1
+                        detection_frames += int(bool(result["is_detection_frame"]))
+                        face_count += len(result.get("faces", []))
+                        jsonl.write(json.dumps(frame_summary(result), ensure_ascii=False) + "\n")
+            finally:
+                close = getattr(stream, "close", None)
+                if close is not None:
+                    close()
+                if writer is not None:
+                    writer.release()
+            if frames == 0:
+                raise ValueError(f"Video produced no readable frames: {video_path}")
+            if browser_mp4:
+                transcode_browser_mp4(
+                    staging_video,
+                    output,
+                    original_video=video_path,
+                )
+            staging_jsonl.replace(jsonl_path)
         finally:
-            close = getattr(stream, "close", None)
-            if close is not None:
-                close()
-            if writer is not None:
-                writer.release()
-        if frames == 0:
-            raise ValueError(f"Video produced no readable frames: {video_path}")
+            staging_jsonl.unlink(missing_ok=True)
+            if browser_mp4:
+                staging_video.unlink(missing_ok=True)
         return {
             "mode": "video",
             "input_path": str(Path(video_path).expanduser().resolve()),
@@ -190,6 +215,7 @@ class UnifiedRunner:
             "frames": frames,
             "detection_frames": detection_frames,
             "faces": face_count,
+            "video_codec": "h264" if browser_mp4 else "mjpeg",
             "elapsed_seconds": time.perf_counter() - started,
         }
 

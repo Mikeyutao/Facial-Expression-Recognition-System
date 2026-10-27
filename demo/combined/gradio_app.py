@@ -376,6 +376,19 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def launch_app(app: Any, args: Any, *, prevent_thread_lock: bool = False):
+    """Launch with the required Gradio 6 theme and CSS in every entry point."""
+    return app.queue(default_concurrency_limit=1).launch(
+        server_name=args.server_name,
+        server_port=args.server_port,
+        share=args.share,
+        show_error=True,
+        prevent_thread_lock=prevent_thread_lock,
+        theme=build_theme(),
+        css=APP_CSS,
+    )
+
+
 def main(argv: Sequence[str] | None = None):
     args = build_parser().parse_args(argv)
     runner = UnifiedRunner.from_args(args)
@@ -387,14 +400,7 @@ def main(argv: Sequence[str] | None = None):
     )
     app = create_app(controller, info)
     print(json.dumps({"server": f"http://{args.server_name}:{args.server_port}", **info.__dict__}, default=list))
-    app.queue(default_concurrency_limit=1).launch(
-        server_name=args.server_name,
-        server_port=args.server_port,
-        share=args.share,
-        show_error=True,
-        theme=build_theme(),
-        css=APP_CSS,
-    )
+    launch_app(app, args)
     return app
 
 

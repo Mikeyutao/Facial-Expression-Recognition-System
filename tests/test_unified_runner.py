@@ -105,14 +105,22 @@ class RunnerTests(unittest.TestCase):
         writer = FakeWriter()
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "result.mp4"
+            def fake_transcode(_annotated, destination, **_kwargs):
+                Path(destination).write_bytes(b"browser-compatible-video")
+
             with patch.object(self.runner, "iter_video", return_value=iter((detection, skipped))), patch(
                 "demo.combined.backend.runner._open_video_writer", return_value=writer
+            ), patch(
+                "demo.combined.backend.runner.transcode_browser_mp4",
+                side_effect=fake_transcode,
             ):
                 summary = self.runner.run_video("input.mp4", output)
             lines = Path(str(output) + ".jsonl").read_text(encoding="utf-8").splitlines()
+            self.assertEqual(output.read_bytes(), b"browser-compatible-video")
         self.assertEqual(summary["frames"], 2)
         self.assertEqual(summary["detection_frames"], 1)
         self.assertEqual(summary["faces"], 1)
+        self.assertEqual(summary["video_codec"], "h264")
         self.assertEqual(len(writer.frames), 2)
         self.assertTrue(writer.released)
         self.assertEqual(len(lines), 2)
