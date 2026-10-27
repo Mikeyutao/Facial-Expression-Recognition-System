@@ -29,4 +29,5 @@ onnxscript>=0.5,<1
 
 # P3 interactive demonstration
 gradio>=6.0,<7
+imageio-ffmpeg>=0.5,<1
 

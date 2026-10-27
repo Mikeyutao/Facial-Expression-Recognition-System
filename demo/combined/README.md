@@ -13,7 +13,9 @@ python -m demo.combined.gradio_app \
   --server-port 7860
 ```
 
-Use `--expression-backend yolo` with a classification `.pt` checkpoint, or `--expression-backend cnn` with `--architecture` and the matching PyTorch checkpoint. Image and webcam components exchange RGB arrays with Gradio; the boundary adapter converts them correctly for the BGR backend. Videos are written to unique files under `runs/gradio/`.
+Use `--expression-backend yolo` with a classification `.pt` checkpoint, or `--expression-backend cnn` with `--architecture` and the matching PyTorch checkpoint. Image and webcam components exchange RGB arrays with Gradio; the boundary adapter converts them correctly for the BGR backend. Videos are written to unique files under `runs/gradio/` and transcoded with the bundled FFmpeg to H.264/yuv420p MP4 with fast-start metadata. The first input audio stream is retained when present, so the result can be played directly by common browsers.
+
+`launch_app()` is the shared launch entry point. It passes the theme and CSS to `launch()` as required by Gradio 6, including programmatic launches that use `prevent_thread_lock=True`.
 
 ## End-to-end acceptance and demonstration video
 

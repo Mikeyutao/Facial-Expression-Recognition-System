@@ -121,11 +121,11 @@ The command-line backend connects RetinaFace detection and five-point alignment 
 python -m demo.combined.backend.runner --help
 ```
 
-Annotated media and structured JSON/JSONL results can be written under `runs/inference/`. See `demo/combined/backend/README.md` for complete commands and backend-specific requirements.
+Annotated media and structured JSON/JSONL results can be written under `runs/inference/`. MP4 output is delivered as browser-compatible H.264/yuv420p with fast-start metadata; the bundled FFmpeg also retains the input audio track when one exists. See `demo/combined/backend/README.md` for complete commands and backend-specific requirements.
 
 ## Gradio demonstration (M5 P3)
 
-The Gradio interface supports uploaded images, uploaded videos and browser webcam streaming. It uses the same detector, classifier and multi-face result mapping as the command-line runner:
+The Gradio interface supports uploaded images, uploaded videos and browser webcam streaming. It uses the same detector, classifier and multi-face result mapping as the command-line runner. All launch paths apply the project theme and CSS through Gradio 6's `launch()` API:
 
 ```bash
 python -m demo.combined.gradio_app \

@@ -39,6 +39,8 @@ python -m demo.combined.backend.runner \
 
 The annotated video has a neighboring `.jsonl` file containing results for every decoded frame. Frames skipped by `--frame-interval` are preserved but are not assigned fabricated detections.
 
+An `.mp4` output is first rendered by OpenCV and then atomically converted by the bundled FFmpeg to H.264 with `yuv420p` pixel format and fast-start metadata. If the input has audio, its first audio stream is copied into the delivery artifact as AAC. This avoids the browser playback failure caused by OpenCV's `mp4v` output and does not require a system FFmpeg installation. Non-MP4 outputs keep the original OpenCV writer behavior.
+
 ## Webcam
 
 ```bash
