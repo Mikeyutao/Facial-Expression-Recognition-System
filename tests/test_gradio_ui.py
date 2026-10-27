@@ -1,0 +1,131 @@
+"""Presentation helpers of the Gradio demo (probability cards, summaries, wrappers)."""
+
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from demo.combined.gradio_app import (
+    DISCLAIMER,
+    AppInfo,
+    GradioController,
+    analyze_image,
+    analyze_video,
+    analyze_webcam_frame,
+    face_cards_html,
+    model_card_html,
+    video_stats_html,
+)
+from emotion_recognition.YOLO_train.labels import CLASS_NAMES
+
+
+def face(label, probabilities, score=0.99):
+    return {
+        "detection_index": 0,
+        "bbox": [0.0, 0.0, 10.0, 10.0],
+        "score": score,
+        "expression": {
+            "class_id": CLASS_NAMES.index(label),
+            "label": label,
+            "confidence": probabilities[label],
+            "probabilities": probabilities,
+        },
+    }
+
+
+HAPPY = dict(zip(CLASS_NAMES, (0.04, 0.82, 0.02, 0.07, 0.01, 0.02, 0.02)))
+NEUTRAL = dict(zip(CLASS_NAMES, (0.61, 0.05, 0.18, 0.03, 0.06, 0.03, 0.04)))
+
+
+class StubRunner:
+    def __init__(self, faces):
+        self.faces = faces
+
+    def process_image(self, *, image_numpy, input_color):
+        return {"source": "image", "frame_bgr": image_numpy.copy(), "faces": self.faces, "face_errors": []}
+
+    def annotate(self, result):
+        return result["frame_bgr"]
+
+    def run_video(self, source, output):
+        Path(output).write_bytes(b"video")
+        return {"mode": "video", "frames": 20, "detection_frames": 10, "faces": 18, "elapsed_seconds": 1.234}
+
+
+class FaceCardTests(unittest.TestCase):
+    def test_one_card_per_face_with_bars_in_project_order(self):
+        html = face_cards_html({"faces": [face("Happy", HAPPY), face("Neutral", NEUTRAL)]}, CLASS_NAMES)
+        self.assertEqual(html.count('class="fer-face"'), 2)
+        self.assertIn("Face 1: Happy", html)
+        self.assertIn("Face 2: Neutral", html)
+        self.assertEqual(html.count('class="fer-bar'), 14)
+        first_card = html.split("Face 2")[0]
+        positions = [first_card.index(f"<span>{name}</span>") for name in CLASS_NAMES]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn('width:82.0%', html)
+        self.assertEqual(first_card.count("fer-bar top"), 1)
+
+    def test_empty_and_unclassified_faces(self):
+        self.assertIn("No classified faces yet", face_cards_html({}, CLASS_NAMES))
+        self.assertIn("No classified faces yet", face_cards_html({"status": "waiting"}, CLASS_NAMES))
+        missing = {"detection_index": 0, "bbox": [0, 0, 5, 5], "score": 0.8, "expression": None}
+        html = face_cards_html({"faces": [missing, face("Happy", HAPPY)]}, CLASS_NAMES)
+        self.assertIn("Face 1: not classified", html)
+        self.assertIn("Face 2: Happy", html)
+
+    def test_values_are_clamped_and_escaped(self):
+        odd = dict(HAPPY, Happy=1.7, Sad=-0.2)
+        html = face_cards_html({"faces": [face("Happy", odd)]}, CLASS_NAMES)
+        self.assertIn("width:100.0%", html)
+        self.assertNotIn("-20.0%", html)
+        bad = face("Happy", HAPPY)
+        bad["expression"]["label"] = "<script>"
+        self.assertNotIn("<script>", face_cards_html({"faces": [bad]}, CLASS_NAMES))
+
+
+class SummaryTests(unittest.TestCase):
+    def test_video_stats(self):
+        html = video_stats_html({"frames": 20, "detection_frames": 10, "faces": 18, "elapsed_seconds": 1.234})
+        for text in ("Frames", ">20<", "Detection frames", ">18<", "1.2 s"):
+            self.assertIn(text, html)
+        self.assertEqual(video_stats_html({"mode": "video"}), "")
+
+    def test_model_card_shows_file_names_and_class_ids(self):
+        html = model_card_html(AppInfo("models/detector.pth", "onnx", "runs/x/best.onnx"))
+        self.assertIn("detector.pth", html)
+        self.assertNotIn("models/", html)
+        self.assertIn("best.onnx", html)
+        for index, name in enumerate(CLASS_NAMES):
+            self.assertIn(f"{index} · {name}", html)
+        self.assertIn("internal", DISCLAIMER)
+
+
+class WrapperTests(unittest.TestCase):
+    def test_wrappers_keep_controller_outputs_and_add_cards(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            controller = GradioController(StubRunner([face("Happy", HAPPY)]), output_dir=tmp)
+            image = np.zeros((8, 9, 3), dtype=np.uint8)
+            expected_image, expected_summary = controller.process_image(image)
+            annotated, cards, summary = analyze_image(controller, image, CLASS_NAMES)
+            np.testing.assert_array_equal(annotated, expected_image)
+            self.assertEqual(summary, expected_summary)
+            self.assertIn("Face 1: Happy", cards)
+
+            annotated, cards, summary = analyze_webcam_frame(controller, None, CLASS_NAMES)
+            self.assertIsNone(annotated)
+            self.assertEqual(summary["status"], "waiting for camera frame")
+            self.assertIn("No classified faces yet", cards)
+
+            source = Path(tmp) / "input.mp4"
+            source.write_bytes(b"input")
+            output, stats, summary = analyze_video(controller, str(source))
+            self.assertTrue(Path(output).is_file())
+            self.assertIn("1.2 s", stats)
+            self.assertEqual(summary["frames"], 20)
+
+
+if __name__ == "__main__":
+    unittest.main()
