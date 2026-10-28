@@ -157,7 +157,8 @@ The Gradio interface supports uploaded images, uploaded videos and browser webca
 python -m demo.combined.gradio_app `
   --detector-weights Pytorch_Retinaface/trained_models/mobilenet0.25_Final.pth `
   --expression-backend onnx `
-  --expression-weights models/final-expression.onnx
+  --expression-weights emotion_recognition/ONNX_models/ONNX_dann/best_model.onnx `
+  --expression-device cuda
 ```
 
 Run `python -m demo.combined.e2e_validation --help` for the reproducible image/video acceptance command. Full examples are documented in `demo/combined/README.md`.

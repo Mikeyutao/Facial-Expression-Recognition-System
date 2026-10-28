@@ -11,6 +11,10 @@ __pycache__/
 runs/
 evaluation_outputs/
 
+# Local acceptance media (keep only the usage note in Git)
+demo/test_data/*
+!demo/test_data/README.md
+
 # Original team model handoff archives remain local
 emotion_recognition/ONNX_models/source_archives/
 models/handoff/
