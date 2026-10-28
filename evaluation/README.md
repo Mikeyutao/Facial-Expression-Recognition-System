@@ -87,3 +87,21 @@ The checked-in report is deliberately marked provisional because AffectNet-val
 and Emotion-Domestic-val may have participated in early stopping or fine-tuning
 for some supplied candidates. A final selection requires a common independent
 test set that was unseen by every candidate.
+
+## GPU latency benchmark
+
+The GPU manifest uses the same accuracy reports and model-selection policy, but
+remeasures single-image latency and FPS with every candidate explicitly assigned
+to CUDA. Run 10 warm-up inferences followed by 100 measured inferences:
+
+```powershell
+python -m evaluation.model_selection `
+  --manifest evaluation/model_candidates_gpu.json `
+  --output evaluation/results/provisional-selection-gpu `
+  --warmup-runs 10 `
+  --measured-runs 100
+```
+
+The ONNX adapter validates the active execution providers when CUDA is
+explicitly requested. A missing CUDA runtime or provider raises an error rather
+than silently recording CPU performance as a GPU benchmark.

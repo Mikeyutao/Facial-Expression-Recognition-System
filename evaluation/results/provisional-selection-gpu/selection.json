@@ -1,0 +1,258 @@
+{
+  "status": "provisional",
+  "notes": [
+    "Latency and FPS were measured with device=cuda on an NVIDIA GeForce RTX 5080 Laptop GPU using 10 warm-up runs and the median of 100 measured single-image runs.",
+    "Explicit CUDA execution is validated for every candidate; the benchmark fails instead of silently accepting an ONNX CPU fallback.",
+    "AffectNet-val and Emotion-Domestic-val may have been used for early stopping or fine-tuning by some candidates, so this report must not be presented as an unbiased final selection.",
+    "Confirm the leader on a common independent test set that no candidate used during training or model selection."
+  ],
+  "selection_policy": [
+    "highest mean cross-dataset Macro F1",
+    "highest worst-dataset Macro F1",
+    "highest mean Accuracy",
+    "lowest median single-image latency",
+    "smallest model size"
+  ],
+  "selected_model": {
+    "name": "cnn-dann",
+    "backend": "onnx",
+    "weights": "emotion_recognition/ONNX_models/ONNX_dann/best_model.onnx",
+    "datasets": [
+      "RAF-DB-test",
+      "AffectNet-val",
+      "Emotion-Domestic-val"
+    ],
+    "mean_accuracy": 0.8048546842987521,
+    "mean_macro_f1": 0.7567974740986242,
+    "worst_macro_f1": 0.6490073284116972,
+    "model_size_mb": 77.85141086578369,
+    "latency_ms": 8.334049999575655,
+    "fps": 119.9896808935532,
+    "dataset_metrics": {
+      "RAF-DB-test": {
+        "accuracy": 0.8041069100391134,
+        "macro_f1": 0.7098662356447157
+      },
+      "AffectNet-val": {
+        "accuracy": 0.6508571428571429,
+        "macro_f1": 0.6490073284116972
+      },
+      "Emotion-Domestic-val": {
+        "accuracy": 0.9596,
+        "macro_f1": 0.9115188582394598
+      }
+    }
+  },
+  "candidates": [
+    {
+      "name": "fusion",
+      "backend": "onnx",
+      "weights": "models/fusion/best_model.onnx",
+      "datasets": [
+        "RAF-DB-test",
+        "AffectNet-val",
+        "Emotion-Domestic-val"
+      ],
+      "mean_accuracy": 0.7865936176817533,
+      "mean_macro_f1": 0.7244792212705256,
+      "worst_macro_f1": 0.6168719467016823,
+      "model_size_mb": 276.16529655456543,
+      "latency_ms": 23.16415000041161,
+      "fps": 43.1701573328713,
+      "dataset_metrics": {
+        "RAF-DB-test": {
+          "accuracy": 0.8197522816166884,
+          "macro_f1": 0.7245032083942518
+        },
+        "AffectNet-val": {
+          "accuracy": 0.6214285714285714,
+          "macro_f1": 0.6168719467016823
+        },
+        "Emotion-Domestic-val": {
+          "accuracy": 0.9186,
+          "macro_f1": 0.8320625087156426
+        }
+      }
+    },
+    {
+      "name": "cnn-65-8",
+      "backend": "onnx",
+      "weights": "emotion_recognition/ONNX_models/ONNX_65_8/best_model.onnx",
+      "datasets": [
+        "RAF-DB-test",
+        "AffectNet-val",
+        "Emotion-Domestic-val"
+      ],
+      "mean_accuracy": 0.3265838703669212,
+      "mean_macro_f1": 0.2955479665045304,
+      "worst_macro_f1": 0.09047479716997002,
+      "model_size_mb": 77.85141086578369,
+      "latency_ms": 7.941750000100001,
+      "fps": 125.91683193092307,
+      "dataset_metrics": {
+        "RAF-DB-test": {
+          "accuracy": 0.16558018252933507,
+          "macro_f1": 0.13892876207528965
+        },
+        "AffectNet-val": {
+          "accuracy": 0.6585714285714286,
+          "macro_f1": 0.6572403402683316
+        },
+        "Emotion-Domestic-val": {
+          "accuracy": 0.1556,
+          "macro_f1": 0.09047479716997002
+        }
+      }
+    },
+    {
+      "name": "cnn-dann",
+      "backend": "onnx",
+      "weights": "emotion_recognition/ONNX_models/ONNX_dann/best_model.onnx",
+      "datasets": [
+        "RAF-DB-test",
+        "AffectNet-val",
+        "Emotion-Domestic-val"
+      ],
+      "mean_accuracy": 0.8048546842987521,
+      "mean_macro_f1": 0.7567974740986242,
+      "worst_macro_f1": 0.6490073284116972,
+      "model_size_mb": 77.85141086578369,
+      "latency_ms": 8.334049999575655,
+      "fps": 119.9896808935532,
+      "dataset_metrics": {
+        "RAF-DB-test": {
+          "accuracy": 0.8041069100391134,
+          "macro_f1": 0.7098662356447157
+        },
+        "AffectNet-val": {
+          "accuracy": 0.6508571428571429,
+          "macro_f1": 0.6490073284116972
+        },
+        "Emotion-Domestic-val": {
+          "accuracy": 0.9596,
+          "macro_f1": 0.9115188582394598
+        }
+      }
+    },
+    {
+      "name": "cnn-finetune-96",
+      "backend": "onnx",
+      "weights": "emotion_recognition/ONNX_models/ONNX_finetune_96/best_model.onnx",
+      "datasets": [
+        "RAF-DB-test",
+        "AffectNet-val",
+        "Emotion-Domestic-val"
+      ],
+      "mean_accuracy": 0.7573342397715278,
+      "mean_macro_f1": 0.7087278208006845,
+      "worst_macro_f1": 0.5280304942347346,
+      "model_size_mb": 77.85141086578369,
+      "latency_ms": 7.929800000056275,
+      "fps": 126.1065852849887,
+      "dataset_metrics": {
+        "RAF-DB-test": {
+          "accuracy": 0.7780312907431551,
+          "macro_f1": 0.6808698534496012
+        },
+        "AffectNet-val": {
+          "accuracy": 0.5325714285714286,
+          "macro_f1": 0.5280304942347346
+        },
+        "Emotion-Domestic-val": {
+          "accuracy": 0.9614,
+          "macro_f1": 0.917283114717718
+        }
+      }
+    },
+    {
+      "name": "cnn-rafdb-85",
+      "backend": "onnx",
+      "weights": "emotion_recognition/ONNX_models/RAF_DB_85/best_model.onnx",
+      "datasets": [
+        "RAF-DB-test",
+        "AffectNet-val",
+        "Emotion-Domestic-val"
+      ],
+      "mean_accuracy": 0.5842598249208418,
+      "mean_macro_f1": 0.47386055221996837,
+      "worst_macro_f1": 0.18900357773608814,
+      "model_size_mb": 16.055709838867188,
+      "latency_ms": 3.2859500006452436,
+      "fps": 304.32599394501915,
+      "dataset_metrics": {
+        "RAF-DB-test": {
+          "accuracy": 0.8500651890482399,
+          "macro_f1": 0.77049249415638
+        },
+        "AffectNet-val": {
+          "accuracy": 0.3037142857142857,
+          "macro_f1": 0.18900357773608814
+        },
+        "Emotion-Domestic-val": {
+          "accuracy": 0.599,
+          "macro_f1": 0.46208558476743694
+        }
+      }
+    },
+    {
+      "name": "yolo-rafdb",
+      "backend": "yolo",
+      "weights": "runs/yolo/emotion_yolo11m_2026-03-27_19-30-21/weights/best.pt",
+      "datasets": [
+        "RAF-DB-test",
+        "AffectNet-val",
+        "Emotion-Domestic-val"
+      ],
+      "mean_accuracy": 0.7302039734277023,
+      "mean_macro_f1": 0.6503010526394652,
+      "worst_macro_f1": 0.4352598161519577,
+      "model_size_mb": 19.92867088317871,
+      "latency_ms": 5.770400000074005,
+      "fps": 173.29821156023414,
+      "dataset_metrics": {
+        "RAF-DB-test": {
+          "accuracy": 0.8797262059973925,
+          "macro_f1": 0.8156521961549684
+        },
+        "AffectNet-val": {
+          "accuracy": 0.4562857142857143,
+          "macro_f1": 0.4352598161519577
+        },
+        "Emotion-Domestic-val": {
+          "accuracy": 0.8546,
+          "macro_f1": 0.6999911456114697
+        }
+      }
+    },
+    {
+      "name": "yolo-affectnet-enhanced",
+      "backend": "yolo",
+      "weights": "runs/yolo/emotion_yolo11m_enhance_2026-01-16_15-34-13/weights/best.pt",
+      "datasets": [
+        "RAF-DB-test",
+        "AffectNet-val",
+        "Emotion-Domestic-val"
+      ],
+      "mean_accuracy": 0.2794292916123425,
+      "mean_macro_f1": 0.25479302184589675,
+      "worst_macro_f1": 0.0596660349668087,
+      "model_size_mb": 19.92506980895996,
+      "latency_ms": 5.718700000215904,
+      "fps": 174.86491684513018,
+      "dataset_metrics": {
+        "RAF-DB-test": {
+          "accuracy": 0.10788787483702737,
+          "macro_f1": 0.07643814343952586
+        },
+        "AffectNet-val": {
+          "accuracy": 0.634,
+          "macro_f1": 0.6282748871313556
+        },
+        "Emotion-Domestic-val": {
+          "accuracy": 0.0964,
+          "macro_f1": 0.0596660349668087
+        }
+      }
+    }
+  ]
+}

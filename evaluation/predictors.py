@@ -152,6 +152,7 @@ class OnnxPredictor:
         weights_path = Path(weights).expanduser()
         if not weights_path.is_file():
             raise FileNotFoundError(f"ONNX model not found: {weights_path}")
+        requested = (device or "auto").lower()
         if session_factory is None:
             try:
                 import onnxruntime as ort
@@ -159,9 +160,11 @@ class OnnxPredictor:
                 raise ImportError(
                     "onnxruntime is required for --expression-backend onnx"
                 ) from exc
+            preload_dlls = getattr(ort, "preload_dlls", None)
+            if callable(preload_dlls):
+                preload_dlls()
             available = ort.get_available_providers()
-            requested = (device or "auto").lower()
-            if requested in ("auto", "cuda") and "CUDAExecutionProvider" in available:
+            if (requested == "auto" or requested.startswith("cuda")) and "CUDAExecutionProvider" in available:
                 providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]
             elif requested in ("auto", "coreml", "mps") and "CoreMLExecutionProvider" in available:
                 providers = ["CoreMLExecutionProvider", "CPUExecutionProvider"]
@@ -169,9 +172,23 @@ class OnnxPredictor:
                 providers = ["CPUExecutionProvider"]
             session_factory = ort.InferenceSession
         else:
-            providers = ["CPUExecutionProvider"]
+            providers = (
+                ["CUDAExecutionProvider", "CPUExecutionProvider"]
+                if requested.startswith("cuda")
+                else ["CPUExecutionProvider"]
+            )
 
         self.session = session_factory(str(weights_path), providers=providers)
+        actual_providers = (
+            self.session.get_providers()
+            if hasattr(self.session, "get_providers")
+            else providers
+        )
+        if requested.startswith("cuda") and "CUDAExecutionProvider" not in actual_providers:
+            raise RuntimeError(
+                "CUDA was explicitly requested for ONNX inference, but the session "
+                f"fell back to providers: {actual_providers}"
+            )
         inputs = self.session.get_inputs()
         if len(inputs) != 1:
             raise ValueError(f"Expected one ONNX input, found {len(inputs)}")

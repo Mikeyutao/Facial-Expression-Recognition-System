@@ -260,14 +260,16 @@ def write_selection_report(
     output.mkdir(parents=True, exist_ok=True)
     fields = list(asdict(summaries[0]))
     with (output / "model_comparison.csv").open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.DictWriter(stream, fieldnames=fields)
+        writer = csv.DictWriter(stream, fieldnames=fields, lineterminator="\n")
         writer.writeheader()
         for item in summaries:
             writer.writerow(asdict(item))
 
     with (output / "cross_dataset_metrics.csv").open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(
-            stream, fieldnames=("model", "dataset", "accuracy", "macro_f1")
+            stream,
+            fieldnames=("model", "dataset", "accuracy", "macro_f1"),
+            lineterminator="\n",
         )
         writer.writeheader()
         for item in summaries:
@@ -288,7 +290,9 @@ def write_selection_report(
         "candidates": [asdict(item) for item in summaries],
     }
     (output / "selection.json").write_text(
-        json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+        newline="\n",
     )
 
     lines = [
@@ -345,7 +349,9 @@ def write_selection_report(
             "",
         ]
     )
-    (output / "README.md").write_text("\n".join(lines), encoding="utf-8")
+    (output / "README.md").write_text(
+        "\n".join(lines), encoding="utf-8", newline="\n"
+    )
     return output
 
 

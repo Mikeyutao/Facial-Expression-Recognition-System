@@ -99,6 +99,10 @@ class ModelSelectionTests(unittest.TestCase):
             self.assertTrue((output / "model_comparison.csv").is_file())
             self.assertTrue((output / "cross_dataset_metrics.csv").is_file())
             self.assertTrue((output / "selection.json").is_file())
+            self.assertNotIn(b"\r\n", (output / "model_comparison.csv").read_bytes())
+            self.assertNotIn(b"\r\n", (output / "cross_dataset_metrics.csv").read_bytes())
+            self.assertNotIn(b"\r\n", (output / "selection.json").read_bytes())
+            self.assertNotIn(b"\r\n", (output / "README.md").read_bytes())
             self.assertIn("Selected model: balanced", (output / "README.md").read_text())
 
     def test_selection_rejects_incomparable_dataset_sets(self):

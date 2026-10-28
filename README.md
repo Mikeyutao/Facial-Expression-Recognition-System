@@ -57,8 +57,8 @@ Datasets, trained weights, training runs, and private annotations are intentiona
 
 The dependency file keeps the PyTorch build platform-neutral. Install the
 appropriate PyTorch build for the target machine before installing the remaining
-requirements. On Windows, the project installs the GPU-enabled ONNX Runtime
-package so the same environment can use both CUDA and CPU execution providers.
+requirements. The platform-specific ONNX Runtime package provides the available
+hardware execution providers together with a CPU fallback.
 
 ## Installation
 
