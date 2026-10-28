@@ -170,6 +170,9 @@ class FakeOnnxSession:
     def get_inputs(self):
         return [FakeOnnxInput()]
 
+    def get_providers(self):
+        return self.providers
+
     def run(self, _outputs, feed):
         batch = feed["input"]
         self.batch_shapes.append(batch.shape)
@@ -195,6 +198,16 @@ class FakeDynamicOnnxSession(FakeOnnxSession):
 
 
 class OnnxPredictorTests(unittest.TestCase):
+    def test_explicit_cuda_rejects_cpu_fallback(self):
+        def factory(path, providers):
+            return FakeOnnxSession(path, ["CPUExecutionProvider"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            model_path = Path(tmp) / "model.onnx"
+            model_path.touch()
+            with self.assertRaisesRegex(RuntimeError, "fell back"):
+                OnnxPredictor(model_path, device="cuda", session_factory=factory)
+
     def test_static_batch_model_processes_multiple_faces(self):
         sessions = []
 
