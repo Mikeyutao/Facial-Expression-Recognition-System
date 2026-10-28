@@ -1,0 +1,3 @@
+使用efficientnetv2模型在Affectnet上进行训练，在emotion_domestic上微调模型的ONNX格式
+模型来源参考
+/data/yutao1.sun/code/facial-reco/Efficientnet_train/runs/20260313-173452_domestic_96

@@ -7,5 +7,15 @@ __pycache__/
 *.pt
 *.pth
 *.onnx
+*.onnx.data
 runs/
 evaluation_outputs/
+
+# Original team model handoff archives remain local
+emotion_recognition/ONNX_models/source_archives/
+models/handoff/
+
+# Licensed datasets stay local and must not be committed
+daaset/RAF-DB/
+daaset/AffectNet/
+daaset/Emotion-Domestic/
