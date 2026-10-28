@@ -51,14 +51,38 @@ Datasets, trained weights, training runs, and private annotations are intentiona
 ## Supported environment
 
 - Python 3.10 or 3.11
-- macOS Apple Silicon using MPS or CPU
-- Linux or Windows using NVIDIA CUDA or CPU
+- Windows 11 with NVIDIA CUDA or CPU
+- Linux with NVIDIA CUDA or CPU
+- macOS Apple Silicon with MPS or CPU
 
-The dependency file is platform-neutral. It does not contain the CUDA-only `+cu121` wheels from the earlier backup project, so it can also be installed on Apple Silicon. For an NVIDIA training server, install the appropriate PyTorch build for that server before installing the remaining requirements.
+The dependency file keeps the PyTorch build platform-neutral. Install the
+appropriate PyTorch build for the target machine before installing the remaining
+requirements. On Windows, the project installs the GPU-enabled ONNX Runtime
+package so the same environment can use both CUDA and CPU execution providers.
 
 ## Installation
 
-From the repository root:
+### Windows 11 with NVIDIA GPU
+
+The recommended Windows setup uses a Conda prefix environment stored in
+`.venv`. From Windows PowerShell in the repository root:
+
+```powershell
+conda create --prefix .\.venv python=3.11 -y
+conda activate .\.venv
+python -m pip install --upgrade pip
+python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+python -m pip install -r requirements.txt
+python env_check.py
+```
+
+When the prefix already exists, only `conda activate .\.venv` is required.
+This Conda prefix does not contain `.venv\Scripts\Activate.ps1`; that path only
+exists for an environment created with Python's built-in `venv` module.
+
+### Standard Python virtual environment
+
+On Linux or macOS, from the repository root:
 
 ```bash
 python3 -m venv .venv
@@ -67,7 +91,9 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-Windows PowerShell activation:
+Alternatively, a standard Windows virtual environment can be created with the
+built-in launcher. The GPU-enabled ONNX Runtime package also provides a CPU
+fallback when CUDA is unavailable:
 
 ```powershell
 py -3.10 -m venv .venv
@@ -100,14 +126,14 @@ The integration baseline is accepted when dependency installation succeeds, `env
 
 Both model families use one class order and one definition of Accuracy, Macro Recall, Macro F1 and the confusion matrices. Point `--data` at a single seven-class split.
 
-```bash
+```powershell
 # YOLO
-python -m evaluation.cli --backend yolo --weights best.pt \
+python -m evaluation.cli --backend yolo --weights best.pt `
   --data daaset/RAF-DB/test --output runs/evaluation/yolo-rafdb
 
 # timm/CNN
-python -m evaluation.cli --backend cnn --weights best_model.pth \
-  --architecture mobilenetv3_large_100 --drop-rate 0.5 \
+python -m evaluation.cli --backend cnn --weights best_model.pth `
+  --architecture mobilenetv3_large_100 --drop-rate 0.5 `
   --data daaset/RAF-DB/test --output runs/evaluation/cnn-rafdb
 ```
 
@@ -127,10 +153,10 @@ Annotated media and structured JSON/JSONL results can be written under `runs/inf
 
 The Gradio interface supports uploaded images, uploaded videos and browser webcam streaming. It uses the same detector, classifier and multi-face result mapping as the command-line runner. All launch paths apply the project theme and CSS through Gradio 6's `launch()` API:
 
-```bash
-python -m demo.combined.gradio_app \
-  --detector-weights Pytorch_Retinaface/trained_models/mobilenet0.25_Final.pth \
-  --expression-backend onnx \
+```powershell
+python -m demo.combined.gradio_app `
+  --detector-weights Pytorch_Retinaface/trained_models/mobilenet0.25_Final.pth `
+  --expression-backend onnx `
   --expression-weights models/final-expression.onnx
 ```
 

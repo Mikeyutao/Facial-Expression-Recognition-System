@@ -12,13 +12,13 @@ Native YOLO class names are converted automatically. CNN and ONNX checkpoints mu
 
 ## Image
 
-```bash
-python -m demo.combined.backend.runner \
-  --mode image \
-  --input demo/test_data/image.jpg \
-  --output runs/inference/image-result.jpg \
-  --detector-weights Pytorch_Retinaface/trained_models/mobilenet0.25_Final.pth \
-  --expression-backend yolo \
+```powershell
+python -m demo.combined.backend.runner `
+  --mode image `
+  --input demo/test_data/image.jpg `
+  --output runs/inference/image-result.jpg `
+  --detector-weights Pytorch_Retinaface/trained_models/mobilenet0.25_Final.pth `
+  --expression-backend yolo `
   --expression-weights runs/yolo/rafdb/weights/best.pt
 ```
 
@@ -26,14 +26,14 @@ The runner writes the annotated image and a neighboring `.json` result.
 
 ## Video
 
-```bash
-python -m demo.combined.backend.runner \
-  --mode video \
-  --input input.mp4 \
-  --output runs/inference/video-result.mp4 \
-  --frame-interval 2 \
-  --detector-weights Pytorch_Retinaface/trained_models/mobilenet0.25_Final.pth \
-  --expression-backend onnx \
+```powershell
+python -m demo.combined.backend.runner `
+  --mode video `
+  --input input.mp4 `
+  --output runs/inference/video-result.mp4 `
+  --frame-interval 2 `
+  --detector-weights Pytorch_Retinaface/trained_models/mobilenet0.25_Final.pth `
+  --expression-backend onnx `
   --expression-weights models/expression.onnx
 ```
 
@@ -43,14 +43,14 @@ An `.mp4` output is first rendered by OpenCV and then atomically converted by th
 
 ## Webcam
 
-```bash
-python -m demo.combined.backend.runner \
-  --mode webcam \
-  --camera-id 0 \
-  --detector-weights Pytorch_Retinaface/trained_models/mobilenet0.25_Final.pth \
-  --expression-backend cnn \
-  --expression-weights runs/cnn/models/best_model.pth \
-  --architecture mobilenetv3_large_100 \
+```powershell
+python -m demo.combined.backend.runner `
+  --mode webcam `
+  --camera-id 0 `
+  --detector-weights Pytorch_Retinaface/trained_models/mobilenet0.25_Final.pth `
+  --expression-backend cnn `
+  --expression-weights runs/cnn/models/best_model.pth `
+  --architecture mobilenetv3_large_100 `
   --drop-rate 0.5
 ```
 
