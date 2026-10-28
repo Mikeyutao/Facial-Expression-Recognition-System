@@ -22,8 +22,8 @@ tqdm>=4.66,<5
 # M3 YOLO classification baseline
 ultralytics>=8.3,<9
 
-# P2 model export and portable inference. The Windows workstation uses the GPU
-# distribution; it still exposes CPUExecutionProvider as a fallback.
+# P2 model export and portable inference. Select the platform-specific runtime;
+# both variants expose CPUExecutionProvider as a fallback.
 onnx>=1.17,<2
 onnxruntime>=1.20,<2; platform_system != "Windows"
 onnxruntime-gpu>=1.20,<2; platform_system == "Windows"
