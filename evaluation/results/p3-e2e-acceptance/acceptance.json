@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-28",
+  "status": "passed",
+  "device": {
+    "gpu": "NVIDIA GeForce RTX 5080 Laptop GPU",
+    "driver": "592.01"
+  },
+  "detector": {
+    "path": "Pytorch_Retinaface/trained_models/mobilenet0.25_Final.pth",
+    "sha256": "5f88f7957d9eaef82b49b9e0202bc56e97292e2aede2999209accd34442cc4df",
+    "checkpoint_tensors_used": 300,
+    "missing_keys": 0,
+    "unused_keys": 0,
+    "device": "cuda"
+  },
+  "expression_model": {
+    "candidate": "cnn-dann",
+    "backend": "onnx",
+    "path": "emotion_recognition/ONNX_models/ONNX_dann/best_model.onnx",
+    "onnx_sha256": "2e611c11bdda009ec199d24a2066d88f0917527631ff5e46c748bac557c79c43",
+    "external_data_sha256": "a1e8b6d2fe406099196e6726b17eee3f05aee003fb541eade56cffed8f307836",
+    "device": "cuda"
+  },
+  "image": {
+    "faces": 6,
+    "artifact": "runs/m5-p3-acceptance/full/e2e/annotated-image.jpg"
+  },
+  "video": {
+    "input_frames": 30,
+    "detection_frames": 15,
+    "face_results": 90,
+    "elapsed_seconds": 1.3567412,
+    "delivery_codec": "h264"
+  },
+  "webcam": {
+    "frames": 10,
+    "detection_frames": 5,
+    "face_results": 5,
+    "elapsed_seconds": 4.426865
+  },
+  "gradio": {
+    "http_status": 200,
+    "server": "127.0.0.1"
+  },
+  "automated_tests": {
+    "runner": "python -m unittest discover -s tests -v",
+    "passed": 105,
+    "failed": 0
+  }
+}
