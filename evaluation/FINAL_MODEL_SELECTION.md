@@ -18,9 +18,9 @@ RetinaFace detector is excluded because it is identical for every candidate.
 
 No final model is named in the repository until the required checkpoints, licensed datasets and `metrics.json` reports exist. This prevents placeholder values or filenames from being presented as experimental evidence.
 
-```bash
-python -m evaluation.model_selection \
-  --manifest evaluation/model_candidates.json \
+```powershell
+python -m evaluation.model_selection `
+  --manifest evaluation/model_candidates.json `
   --output runs/final-selection
 ```
 

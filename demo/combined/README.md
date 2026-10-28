@@ -4,12 +4,12 @@ The Gradio application is a UI adapter around `UnifiedRunner`. It does not conta
 
 ## Launch
 
-```bash
-python -m demo.combined.gradio_app \
-  --detector-weights Pytorch_Retinaface/trained_models/mobilenet0.25_Final.pth \
-  --expression-backend onnx \
-  --expression-weights models/final-expression.onnx \
-  --server-name 127.0.0.1 \
+```powershell
+python -m demo.combined.gradio_app `
+  --detector-weights Pytorch_Retinaface/trained_models/mobilenet0.25_Final.pth `
+  --expression-backend onnx `
+  --expression-weights models/final-expression.onnx `
+  --server-name 127.0.0.1 `
   --server-port 7860
 ```
 
@@ -21,13 +21,13 @@ Use `--expression-backend yolo` with a classification `.pt` checkpoint, or `--ex
 
 The acceptance command runs the same production path without opening a web browser. When `--video` is supplied, the annotated output is the demonstration video.
 
-```bash
-python -m demo.combined.e2e_validation \
-  --detector-weights Pytorch_Retinaface/trained_models/mobilenet0.25_Final.pth \
-  --expression-backend onnx \
-  --expression-weights models/final-expression.onnx \
-  --image demo/test_data/image.jpg \
-  --video demo/test_data/video.mp4 \
+```powershell
+python -m demo.combined.e2e_validation `
+  --detector-weights Pytorch_Retinaface/trained_models/mobilenet0.25_Final.pth `
+  --expression-backend onnx `
+  --expression-weights models/final-expression.onnx `
+  --image demo/test_data/image.jpg `
+  --video demo/test_data/video.mp4 `
   --output-dir runs/p3-acceptance
 ```
 

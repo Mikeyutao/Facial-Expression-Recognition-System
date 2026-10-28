@@ -1,0 +1,95 @@
+{
+  "root": "..",
+  "report_title": "Provisional cross-dataset model comparison",
+  "status": "provisional",
+  "notes": [
+    "AffectNet-val and Emotion-Domestic-val may have been used for early stopping or fine-tuning by some candidates, so this report must not be presented as an unbiased final selection.",
+    "Confirm the leader on a common independent test set that no candidate used during training or model selection."
+  ],
+  "candidates": [
+    {
+      "name": "fusion",
+      "backend": "onnx",
+      "weights": "models/fusion/best_model.onnx",
+      "image_size": 224,
+      "device": "cpu",
+      "reports": {
+        "RAF-DB-test": "runs/evaluation/matrix/fusion/rafdb-test",
+        "AffectNet-val": "runs/evaluation/matrix/fusion/affectnet-val",
+        "Emotion-Domestic-val": "runs/evaluation/matrix/fusion/emotion-domestic-val"
+      }
+    },
+    {
+      "name": "cnn-65-8",
+      "backend": "onnx",
+      "weights": "emotion_recognition/ONNX_models/ONNX_65_8/best_model.onnx",
+      "image_size": 224,
+      "device": "cpu",
+      "reports": {
+        "RAF-DB-test": "runs/evaluation/matrix/cnn-65-8/rafdb-test",
+        "AffectNet-val": "runs/evaluation/matrix/cnn-65-8/affectnet-val",
+        "Emotion-Domestic-val": "runs/evaluation/matrix/cnn-65-8/emotion-domestic-val"
+      }
+    },
+    {
+      "name": "cnn-dann",
+      "backend": "onnx",
+      "weights": "emotion_recognition/ONNX_models/ONNX_dann/best_model.onnx",
+      "image_size": 224,
+      "device": "cpu",
+      "reports": {
+        "RAF-DB-test": "runs/evaluation/matrix/cnn-dann/rafdb-test",
+        "AffectNet-val": "runs/evaluation/matrix/cnn-dann/affectnet-val",
+        "Emotion-Domestic-val": "runs/evaluation/matrix/cnn-dann/emotion-domestic-val"
+      }
+    },
+    {
+      "name": "cnn-finetune-96",
+      "backend": "onnx",
+      "weights": "emotion_recognition/ONNX_models/ONNX_finetune_96/best_model.onnx",
+      "image_size": 224,
+      "device": "cpu",
+      "reports": {
+        "RAF-DB-test": "runs/evaluation/matrix/cnn-finetune-96/rafdb-test",
+        "AffectNet-val": "runs/evaluation/matrix/cnn-finetune-96/affectnet-val",
+        "Emotion-Domestic-val": "runs/evaluation/matrix/cnn-finetune-96/emotion-domestic-val"
+      }
+    },
+    {
+      "name": "cnn-rafdb-85",
+      "backend": "onnx",
+      "weights": "emotion_recognition/ONNX_models/RAF_DB_85/best_model.onnx",
+      "image_size": 224,
+      "device": "cpu",
+      "reports": {
+        "RAF-DB-test": "runs/evaluation/matrix/cnn-rafdb-85/rafdb-test",
+        "AffectNet-val": "runs/evaluation/matrix/cnn-rafdb-85/affectnet-val",
+        "Emotion-Domestic-val": "runs/evaluation/matrix/cnn-rafdb-85/emotion-domestic-val"
+      }
+    },
+    {
+      "name": "yolo-rafdb",
+      "backend": "yolo",
+      "weights": "runs/yolo/emotion_yolo11m_2026-03-27_19-30-21/weights/best.pt",
+      "image_size": 320,
+      "device": "cpu",
+      "reports": {
+        "RAF-DB-test": "runs/evaluation/matrix/yolo-rafdb/rafdb-test",
+        "AffectNet-val": "runs/evaluation/matrix/yolo-rafdb/affectnet-val",
+        "Emotion-Domestic-val": "runs/evaluation/matrix/yolo-rafdb/emotion-domestic-val"
+      }
+    },
+    {
+      "name": "yolo-affectnet-enhanced",
+      "backend": "yolo",
+      "weights": "runs/yolo/emotion_yolo11m_enhance_2026-01-16_15-34-13/weights/best.pt",
+      "image_size": 224,
+      "device": "cpu",
+      "reports": {
+        "RAF-DB-test": "runs/evaluation/matrix/yolo-affectnet-enhanced/rafdb-test",
+        "AffectNet-val": "runs/evaluation/matrix/yolo-affectnet-enhanced/affectnet-val",
+        "Emotion-Domestic-val": "runs/evaluation/matrix/yolo-affectnet-enhanced/emotion-domestic-val"
+      }
+    }
+  ]
+}

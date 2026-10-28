@@ -17,6 +17,7 @@ MIN_PYTHON = (3, 10)
 class Dependency:
     distribution: str
     import_name: str
+    alternative_distributions: tuple[str, ...] = ()
 
 
 DEPENDENCIES = (
@@ -36,7 +37,7 @@ DEPENDENCIES = (
     Dependency("tqdm", "tqdm"),
     Dependency("ultralytics", "ultralytics"),
     Dependency("onnx", "onnx"),
-    Dependency("onnxruntime", "onnxruntime"),
+    Dependency("onnxruntime", "onnxruntime", ("onnxruntime-gpu",)),
     Dependency("onnxscript", "onnxscript"),
     Dependency("gradio", "gradio"),
     Dependency("imageio-ffmpeg", "imageio_ffmpeg"),
@@ -61,11 +62,16 @@ PROJECT_MODULES = (
 )
 
 
-def _version(distribution: str) -> str:
-    try:
-        return metadata.version(distribution)
-    except metadata.PackageNotFoundError:
-        return "unknown"
+def _version(dependency: Dependency) -> str:
+    for distribution in (dependency.distribution, *dependency.alternative_distributions):
+        try:
+            version = metadata.version(distribution)
+            if distribution == dependency.distribution:
+                return version
+            return f"{version} ({distribution})"
+        except metadata.PackageNotFoundError:
+            continue
+    return "unknown"
 
 
 def _accelerator_summary(torch_module: object) -> str:
@@ -102,7 +108,7 @@ def main() -> int:
     for dependency in DEPENDENCIES:
         try:
             imported[dependency.import_name] = importlib.import_module(dependency.import_name)
-            print(f"[OK]   {dependency.distribution:<18} {_version(dependency.distribution)}")
+            print(f"[OK]   {dependency.distribution:<18} {_version(dependency)}")
         except Exception as exc:  # Diagnostic command must report every failed import.
             failures.append(f"{dependency.distribution}: {exc}")
             print(f"[FAIL] {dependency.distribution:<18} {exc}")
@@ -110,6 +116,11 @@ def main() -> int:
     torch = imported.get("torch")
     if torch is not None:
         print(f"\nAccelerator: {_accelerator_summary(torch)}")
+
+    onnxruntime = imported.get("onnxruntime")
+    if onnxruntime is not None:
+        providers = ", ".join(onnxruntime.get_available_providers())
+        print(f"ONNX Runtime providers: {providers}")
 
     print("\n== Project modules ==")
     for module_name in PROJECT_MODULES:

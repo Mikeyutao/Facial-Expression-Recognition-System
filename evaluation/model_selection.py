@@ -36,6 +36,7 @@ class CandidateSummary:
     model_size_mb: float
     latency_ms: float | None
     fps: float | None
+    dataset_metrics: dict[str, dict[str, float]]
 
 
 def _finite_metric(value: Any, name: str, path: Path) -> float:
@@ -65,6 +66,46 @@ def load_metrics(path: str | Path) -> dict[str, Any]:
 def _resolve(base: Path, value: str | Path) -> Path:
     path = Path(value).expanduser()
     return path.resolve() if path.is_absolute() else (base / path).resolve()
+
+
+def model_artifact_size_bytes(weights: str | Path) -> int:
+    """Return deployable model size, including ONNX external tensor files."""
+    model_path = Path(weights).expanduser().resolve()
+    total = model_path.stat().st_size
+    if model_path.suffix.lower() != ".onnx":
+        return total
+
+    try:
+        import onnx
+
+        model = onnx.load(str(model_path), load_external_data=False)
+    except Exception:
+        # Keep selection compatible with minimal/fake ONNX fixtures. Real
+        # candidates are validated by the predictor before benchmarking.
+        return total
+
+    parent = model_path.parent.resolve()
+    external_paths: set[Path] = set()
+    for tensor in model.graph.initializer:
+        if tensor.data_location != onnx.TensorProto.EXTERNAL:
+            continue
+        metadata = {item.key: item.value for item in tensor.external_data}
+        location = metadata.get("location")
+        if not location:
+            raise ValueError(f"ONNX external tensor has no location: {model_path}")
+        external = (parent / location).resolve()
+        try:
+            external.relative_to(parent)
+        except ValueError as exc:
+            raise ValueError(
+                f"ONNX external tensor escapes the model directory: {location}"
+            ) from exc
+        if not external.is_file():
+            raise FileNotFoundError(
+                f"ONNX external tensor file not found for {model_path}: {external}"
+            )
+        external_paths.add(external)
+    return total + sum(path.stat().st_size for path in external_paths)
 
 
 def _build_predictor(candidate: dict[str, Any], weights: Path):
@@ -146,10 +187,17 @@ def summarize_candidate(
 
     accuracy = []
     macro_f1 = []
+    dataset_metrics: dict[str, dict[str, float]] = {}
     for dataset, report_path in reports.items():
         payload = load_metrics(_resolve(base, report_path))
-        accuracy.append(_finite_metric(payload["accuracy"], "accuracy", Path(report_path)))
-        macro_f1.append(_finite_metric(payload["macro_f1"], "macro_f1", Path(report_path)))
+        dataset_accuracy = _finite_metric(payload["accuracy"], "accuracy", Path(report_path))
+        dataset_macro_f1 = _finite_metric(payload["macro_f1"], "macro_f1", Path(report_path))
+        accuracy.append(dataset_accuracy)
+        macro_f1.append(dataset_macro_f1)
+        dataset_metrics[str(dataset)] = {
+            "accuracy": dataset_accuracy,
+            "macro_f1": dataset_macro_f1,
+        }
 
     latency_ms = fps = None
     if benchmark:
@@ -163,14 +211,15 @@ def summarize_candidate(
     return CandidateSummary(
         name=name,
         backend=backend,
-        weights=str(weights),
+        weights=str(candidate.get("weights")),
         datasets=[str(value) for value in reports],
         mean_accuracy=float(statistics.fmean(accuracy)),
         mean_macro_f1=float(statistics.fmean(macro_f1)),
         worst_macro_f1=float(min(macro_f1)),
-        model_size_mb=weights.stat().st_size / (1024.0 * 1024.0),
+        model_size_mb=model_artifact_size_bytes(weights) / (1024.0 * 1024.0),
         latency_ms=latency_ms,
         fps=fps,
+        dataset_metrics=dataset_metrics,
     )
 
 
@@ -199,7 +248,13 @@ def _fmt(value: float | None, digits: int = 4) -> str:
 
 
 def write_selection_report(
-    summaries: list[CandidateSummary], selected: CandidateSummary, output_dir: str | Path
+    summaries: list[CandidateSummary],
+    selected: CandidateSummary,
+    output_dir: str | Path,
+    *,
+    report_title: str = "Final model selection",
+    status: str = "final",
+    notes: list[str] | None = None,
 ) -> Path:
     output = Path(output_dir).expanduser().resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -210,7 +265,18 @@ def write_selection_report(
         for item in summaries:
             writer.writerow(asdict(item))
 
+    with (output / "cross_dataset_metrics.csv").open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(
+            stream, fieldnames=("model", "dataset", "accuracy", "macro_f1")
+        )
+        writer.writeheader()
+        for item in summaries:
+            for dataset, metrics in item.dataset_metrics.items():
+                writer.writerow({"model": item.name, "dataset": dataset, **metrics})
+
     payload = {
+        "status": status,
+        "notes": notes or [],
         "selection_policy": [
             "highest mean cross-dataset Macro F1",
             "highest worst-dataset Macro F1",
@@ -226,24 +292,52 @@ def write_selection_report(
     )
 
     lines = [
-        "# Final model selection",
+        f"# {report_title}",
         "",
         "All accuracy values come from `evaluation.cli` reports. Latency is the median",
         "single-face inference time on the machine that generated this report.",
         "",
-        "| Model | Backend | Mean Accuracy | Mean Macro F1 | Worst Macro F1 | Size (MB) | Latency (ms) | FPS |",
-        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
+    if notes:
+        lines.extend(["> Status: **" + status + "**. " + " ".join(notes), ""])
+    lines.extend(
+        [
+            "## Aggregate comparison",
+            "",
+            "| Model | Backend | Mean Accuracy | Mean Macro F1 | Worst Macro F1 | Size (MB) | Latency (ms) | FPS |",
+            "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ]
+    )
     for item in summaries:
         lines.append(
             f"| {item.name} | {item.backend} | {item.mean_accuracy:.4f} | "
             f"{item.mean_macro_f1:.4f} | {item.worst_macro_f1:.4f} | "
             f"{item.model_size_mb:.2f} | {_fmt(item.latency_ms, 2)} | {_fmt(item.fps, 2)} |"
         )
+    lines.extend(["", "## Cross-dataset results", ""])
+    dataset_names = summaries[0].datasets
+    lines.append(
+        "| Model | "
+        + " | ".join(f"{dataset} Accuracy / Macro F1" for dataset in dataset_names)
+        + " |"
+    )
+    lines.append("| --- | " + " | ".join("---:" for _ in dataset_names) + " |")
+    for item in summaries:
+        lines.append(
+            f"| {item.name} | "
+            + " | ".join(
+                f"{item.dataset_metrics[dataset]['accuracy']:.4f} / "
+                f"{item.dataset_metrics[dataset]['macro_f1']:.4f}"
+                for dataset in dataset_names
+            )
+            + " |"
+        )
+
+    selected_heading = "Selected model" if status == "final" else "Provisional leader"
     lines.extend(
         [
             "",
-            f"## Selected model: {selected.name}",
+            f"## {selected_heading}: {selected.name}",
             "",
             f"`{selected.name}` ranks first by mean cross-dataset Macro F1 "
             f"({selected.mean_macro_f1:.4f}). The deterministic tie-break order is "
@@ -280,7 +374,24 @@ def run_selection(
         for candidate in candidates
     ]
     selected = select_candidate(summaries)
-    return summaries, selected, write_selection_report(summaries, selected, output_dir)
+    report_title = str(payload.get("report_title", "Final model selection")).strip()
+    status = str(payload.get("status", "final")).strip().lower()
+    notes = payload.get("notes", [])
+    if status not in {"final", "provisional"}:
+        raise ValueError("Manifest status must be 'final' or 'provisional'")
+    if not report_title:
+        raise ValueError("Manifest report_title must be non-empty")
+    if not isinstance(notes, list) or any(not isinstance(note, str) for note in notes):
+        raise ValueError("Manifest notes must be a list of strings")
+    output = write_selection_report(
+        summaries,
+        selected,
+        output_dir,
+        report_title=report_title,
+        status=status,
+        notes=notes,
+    )
+    return summaries, selected, output
 
 
 def parse_args(argv=None):

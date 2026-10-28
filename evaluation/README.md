@@ -6,12 +6,12 @@ The input must be one split directory containing all seven class folders. RAF-DB
 
 ## YOLO
 
-```bash
-python -m evaluation.cli \
-  --backend yolo \
-  --weights runs/yolo/rafdb/train/weights/best.pt \
-  --data daaset/RAF-DB/test \
-  --dataset-name RAF-DB-test \
+```powershell
+python -m evaluation.cli `
+  --backend yolo `
+  --weights runs/yolo/rafdb/train/weights/best.pt `
+  --data daaset/RAF-DB/test `
+  --dataset-name RAF-DB-test `
   --output runs/evaluation/yolo-rafdb
 ```
 
@@ -19,14 +19,14 @@ python -m evaluation.cli \
 
 The architecture and dropout must match the checkpoint used during training.
 
-```bash
-python -m evaluation.cli \
-  --backend cnn \
-  --weights runs/cnn/rafdb/models/best_model.pth \
-  --architecture mobilenetv3_large_100 \
-  --drop-rate 0.5 \
-  --data daaset/RAF-DB/test \
-  --dataset-name RAF-DB-test \
+```powershell
+python -m evaluation.cli `
+  --backend cnn `
+  --weights runs/cnn/rafdb/models/best_model.pth `
+  --architecture mobilenetv3_large_100 `
+  --drop-rate 0.5 `
+  --data daaset/RAF-DB/test `
+  --dataset-name RAF-DB-test `
   --output runs/evaluation/cnn-rafdb
 ```
 
@@ -37,12 +37,12 @@ Standard timm checkpoints, training checkpoints containing `model_state_dict` or
 Exported models that follow the project `(N, 3, H, W) -> (N, 7)` interface can
 be evaluated directly:
 
-```bash
-python -m evaluation.cli \
-  --backend onnx \
-  --weights models/expression.onnx \
-  --data daaset/RAF-DB/test \
-  --dataset-name RAF-DB-test \
+```powershell
+python -m evaluation.cli `
+  --backend onnx `
+  --weights models/expression.onnx `
+  --data daaset/RAF-DB/test `
+  --dataset-name RAF-DB-test `
   --output runs/evaluation/onnx-rafdb
 ```
 
@@ -62,9 +62,9 @@ After every candidate has been evaluated on the same datasets, copy
 `model_candidates.example.json` to `model_candidates.json`, replace its paths,
 and run:
 
-```bash
-python -m evaluation.model_selection \
-  --manifest evaluation/model_candidates.json \
+```powershell
+python -m evaluation.model_selection `
+  --manifest evaluation/model_candidates.json `
   --output runs/final-selection
 ```
 
@@ -72,3 +72,18 @@ The generated table contains mean Accuracy, mean and worst-dataset Macro F1,
 model size, median single-face latency and FPS. See
 `FINAL_MODEL_SELECTION.md` for the non-fabrication rule and deterministic
 selection policy.
+
+The local seven-candidate matrix is recorded in `model_candidates.json`. After
+the ignored model files and `runs/evaluation/matrix` reports are present, rerun
+the reproducible comparison with:
+
+```powershell
+python -m evaluation.model_selection `
+  --manifest evaluation/model_candidates.json `
+  --output evaluation/results/provisional-selection
+```
+
+The checked-in report is deliberately marked provisional because AffectNet-val
+and Emotion-Domestic-val may have participated in early stopping or fine-tuning
+for some supplied candidates. A final selection requires a common independent
+test set that was unseen by every candidate.

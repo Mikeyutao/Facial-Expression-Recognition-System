@@ -13,7 +13,7 @@ import numpy as np
 
 from demo.combined.gradio_app import AppInfo, GradioController, create_app
 from emotion_recognition.YOLO_train.labels import CLASS_NAMES
-from evaluation.model_selection import run_selection
+from evaluation.model_selection import model_artifact_size_bytes, run_selection
 
 
 def write_metrics(path: Path, accuracy: float, macro_f1: float) -> None:
@@ -31,6 +31,39 @@ def write_metrics(path: Path, accuracy: float, macro_f1: float) -> None:
 
 
 class ModelSelectionTests(unittest.TestCase):
+    def test_model_size_includes_onnx_external_tensor_data(self):
+        import onnx
+        from onnx import TensorProto, helper, numpy_helper
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            weights = root / "model.onnx"
+            tensor = numpy_helper.from_array(
+                np.arange(128, dtype=np.float32), name="weight"
+            )
+            graph = helper.make_graph(
+                [helper.make_node("Identity", ["input"], ["output"])],
+                "external-size",
+                [helper.make_tensor_value_info("input", TensorProto.FLOAT, [1])],
+                [helper.make_tensor_value_info("output", TensorProto.FLOAT, [1])],
+                [tensor],
+            )
+            model = helper.make_model(graph)
+            onnx.save_model(
+                model,
+                str(weights),
+                save_as_external_data=True,
+                all_tensors_to_one_file=True,
+                location="model.onnx.data",
+                size_threshold=0,
+            )
+            external = root / "model.onnx.data"
+            self.assertTrue(external.is_file())
+            self.assertEqual(
+                model_artifact_size_bytes(weights),
+                weights.stat().st_size + external.stat().st_size,
+            )
+
     def test_selection_uses_cross_dataset_macro_f1_and_writes_artifacts(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -64,6 +97,7 @@ class ModelSelectionTests(unittest.TestCase):
             self.assertEqual(len(summaries), 2)
             self.assertEqual(selected.name, "balanced")
             self.assertTrue((output / "model_comparison.csv").is_file())
+            self.assertTrue((output / "cross_dataset_metrics.csv").is_file())
             self.assertTrue((output / "selection.json").is_file())
             self.assertIn("Selected model: balanced", (output / "README.md").read_text())
 
