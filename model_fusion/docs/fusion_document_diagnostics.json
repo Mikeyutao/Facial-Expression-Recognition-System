@@ -1,0 +1,64 @@
+{
+  "purpose": "Post-hoc diagnostics for the technical document; no model fitting or selection.",
+  "documented_on": "2026-10-29",
+  "source_run": "E:/Grade4/Final_design/codes/model_fusion/runs/cnn4/20261027_123757_446601_FER2013",
+  "source_head_sha256": "3df6f235ed2d6943caa9e62a7a1671c0e3a1b3e3cf6524fd2c431cd7115b7ae5",
+  "source_prediction_files": [
+    "predictions/train.npz",
+    "predictions/val.npz",
+    "predictions/test.npz"
+  ],
+  "model_order": [
+    "affectnet66",
+    "finetune96",
+    "dann",
+    "raf85"
+  ],
+  "split_sizes": {
+    "train": 26912,
+    "val": 3508,
+    "test": 3557
+  },
+  "diagnostics": {
+    "train_accuracy": 0.5888822829964329,
+    "val_accuracy": 0.5840935005701254,
+    "test_accuracy": 0.5903851560303627,
+    "any_base_top1_correct": 0.736294630306438,
+    "all_base_top1_wrong": 0.263705369693562,
+    "finetune_dann_agreement": 0.7410739387123981,
+    "error_correlation": [
+      [
+        1,
+        0.1899884004339295,
+        0.2666677671263199,
+        0.09332210995824439
+      ],
+      [
+        0.18998840043392953,
+        1,
+        0.6929012714065056,
+        0.33866815775471076
+      ],
+      [
+        0.2666677671263199,
+        0.6929012714065056,
+        1,
+        0.38110632794278393
+      ],
+      [
+        0.09332210995824439,
+        0.33866815775471076,
+        0.38110632794278393,
+        1
+      ]
+    ],
+    "fusion_correct_when_all_base_wrong": 78
+  },
+  "interpretation_notes": [
+    "The saved head was evaluated with dropout disabled against existing cached probability features.",
+    "The error-correlation matrix uses binary top-1 correctness/error indicators on the same test samples.",
+    "Any-base-top1-correct is an oracle-expert-selection diagnostic, not an upper bound on general stacking.",
+    "These are descriptive post-hoc results, not independent statistical significance or ablation tests.",
+    "Original experiment reports, checkpoints and datasets were not modified."
+  ]
+}
