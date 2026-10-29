@@ -140,6 +140,21 @@ APP_CSS = """
   border-top: 1px solid var(--border-color-primary); padding-top: 12px;}
 """
 
+# Gradio localizes its built-in strings (upload hints, footer, settings) from the
+# browser language. Switch its locale to English before the components mount so
+# the whole interface stays in one language.
+APP_HEAD = """<script>
+(() => {
+  const core = performance
+    .getEntriesByType("resource")
+    .map((entry) => entry.name)
+    .find((name) => /\\/assets\\/core-[^/?]+\\.js/.test(name));
+  if (core) {
+    import(core).then((module) => module.changeLocale && module.changeLocale("en")).catch(() => {});
+  }
+})();
+</script>"""
+
 DISCLAIMER = (
     "Predictions describe visible facial appearance only. They do not measure a person's internal "
     "emotional state and must not be used as the sole basis for decisions about people."
@@ -377,7 +392,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def launch_app(app: Any, args: Any, *, prevent_thread_lock: bool = False):
-    """Launch with the required Gradio 6 theme and CSS in every entry point."""
+    """Launch with the required Gradio 6 theme, CSS and English locale in every entry point."""
     return app.queue(default_concurrency_limit=1).launch(
         server_name=args.server_name,
         server_port=args.server_port,
@@ -386,6 +401,7 @@ def launch_app(app: Any, args: Any, *, prevent_thread_lock: bool = False):
         prevent_thread_lock=prevent_thread_lock,
         theme=build_theme(),
         css=APP_CSS,
+        head=APP_HEAD,
     )
 
 

@@ -11,6 +11,7 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 
 from demo.combined.gradio_app import (
+    APP_HEAD,
     DISCLAIMER,
     AppInfo,
     GradioController,
@@ -127,7 +128,12 @@ class WrapperTests(unittest.TestCase):
             prevent_thread_lock=True,
             theme=theme,
             css=__import__("demo.combined.gradio_app", fromlist=["APP_CSS"]).APP_CSS,
+            head=APP_HEAD,
         )
+
+    def test_head_script_switches_gradio_to_english(self):
+        self.assertIn('changeLocale("en")', APP_HEAD)
+        self.assertTrue(APP_HEAD.strip().startswith("<script>"))
 
     def test_wrappers_keep_controller_outputs_and_add_cards(self):
         with tempfile.TemporaryDirectory() as tmp:
