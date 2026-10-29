@@ -1,4 +1,4 @@
-"""P3-M5 model-selection, Gradio adapter and end-to-end contracts."""
+"""P3-M5 model-comparison, Gradio adapter and end-to-end contracts."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import numpy as np
 
 from demo.combined.gradio_app import AppInfo, GradioController, create_app
 from emotion_recognition.YOLO_train.labels import CLASS_NAMES
-from evaluation.model_selection import model_artifact_size_bytes, run_selection
+from evaluation.model_comparison import model_artifact_size_bytes, run_comparison
 
 
 def write_metrics(path: Path, accuracy: float, macro_f1: float) -> None:
@@ -30,7 +30,7 @@ def write_metrics(path: Path, accuracy: float, macro_f1: float) -> None:
     )
 
 
-class ModelSelectionTests(unittest.TestCase):
+class ModelComparisonTests(unittest.TestCase):
     def test_model_size_includes_onnx_external_tensor_data(self):
         import onnx
         from onnx import TensorProto, helper, numpy_helper
@@ -64,7 +64,7 @@ class ModelSelectionTests(unittest.TestCase):
                 weights.stat().st_size + external.stat().st_size,
             )
 
-    def test_selection_uses_cross_dataset_macro_f1_and_writes_artifacts(self):
+    def test_comparison_ranks_by_cross_dataset_macro_f1_and_writes_artifacts(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for model, scores in {
@@ -91,21 +91,25 @@ class ModelSelectionTests(unittest.TestCase):
             }
             manifest_path = root / "manifest.json"
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-            summaries, selected, output = run_selection(
+            summaries, top_ranked, output = run_comparison(
                 manifest_path, root / "output", benchmark=False
             )
             self.assertEqual(len(summaries), 2)
-            self.assertEqual(selected.name, "balanced")
+            self.assertEqual(top_ranked.name, "balanced")
             self.assertTrue((output / "model_comparison.csv").is_file())
             self.assertTrue((output / "cross_dataset_metrics.csv").is_file())
-            self.assertTrue((output / "selection.json").is_file())
+            self.assertTrue((output / "comparison.json").is_file())
             self.assertNotIn(b"\r\n", (output / "model_comparison.csv").read_bytes())
             self.assertNotIn(b"\r\n", (output / "cross_dataset_metrics.csv").read_bytes())
-            self.assertNotIn(b"\r\n", (output / "selection.json").read_bytes())
+            self.assertNotIn(b"\r\n", (output / "comparison.json").read_bytes())
             self.assertNotIn(b"\r\n", (output / "README.md").read_bytes())
-            self.assertIn("Selected model: balanced", (output / "README.md").read_text())
+            self.assertIn("Benchmark metric leader: balanced", (output / "README.md").read_text())
+            self.assertIn(
+                "not selection of a final deployment model",
+                (output / "README.md").read_text(),
+            )
 
-    def test_selection_rejects_incomparable_dataset_sets(self):
+    def test_comparison_rejects_incomparable_dataset_sets(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             write_metrics(root / "one", 0.8, 0.7)
@@ -121,7 +125,7 @@ class ModelSelectionTests(unittest.TestCase):
             path = root / "manifest.json"
             path.write_text(json.dumps(manifest), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "same named evaluation datasets"):
-                run_selection(path, root / "output", benchmark=False)
+                run_comparison(path, root / "output", benchmark=False)
 
 
 class FakeRunner:

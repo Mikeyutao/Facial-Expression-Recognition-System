@@ -15,9 +15,9 @@ evaluation_outputs/
 demo/test_data/*
 !demo/test_data/README.md
 
-# Original team model handoff archives remain local
+# Local model source packages and mapping records
 emotion_recognition/ONNX_models/source_archives/
-models/handoff/
+models/model_mapping/
 
 # Licensed datasets stay local and must not be committed
 daaset/RAF-DB/

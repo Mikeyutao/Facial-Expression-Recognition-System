@@ -56,7 +56,7 @@ class ResultMappingTests(unittest.TestCase):
         self.assertIsNone(pairs[0][1])
         self.assertEqual([pair[1]["top_class"] if pair[1] else None for pair in pairs], [None, "Happy", "Sad"])
 
-    def test_m5_face_expression_contract_is_adapted_by_detection_index(self):
+    def test_m5_face_expression_contract_is_mapped_by_detection_index(self):
         faces = [
             {"detection_index": 3, "expression": {"label": "Anger", "confidence": 0.9, "probabilities": {"Anger": 0.9}}},
             {"detection_index": 2, "expression": {"label": "Happy", "confidence": 0.8, "probabilities": {"Happy": 0.8}}},
@@ -131,7 +131,7 @@ class RendererTests(unittest.TestCase):
         rgb = cv2.cvtColor(annotated, cv2.COLOR_BGR2RGB)
         np.testing.assert_array_equal(rgb[:, :, ::-1], annotated)
 
-    def test_original_compatibility_entrypoints_and_eight_color_cycle(self):
+    def test_single_face_entrypoints_and_eight_color_cycle(self):
         image = np.zeros((240, 520, 3), dtype=np.uint8)
         pairs = [(detection(10 + index * 52, 80, 46 + index * 52, 150), None) for index in range(9)]
         self.assertIsNone(draw_all_faces_with_layout(image, pairs))
@@ -140,7 +140,7 @@ class RendererTests(unittest.TestCase):
         self.assertIsNone(draw_detection_and_expression(image, pairs[0][0]))
         self.assertIsNone(draw_expression_only(image, pairs[0][0], {"top_class": "Unknown", "confidence": 0.0, "all_scores": {}}))
 
-    def test_unknown_positive_confidence_remains_original_renderer_behavior(self):
+    def test_unknown_positive_confidence_preserves_renderer_behavior(self):
         dets = np.stack((detection(50, 50, 140, 130),))
         base = render_frame_result(frame_result(dets), {0: {"top_class": "Unknown", "confidence": 0.0, "all_scores": {}}})
         visible = render_frame_result(frame_result(dets), {0: {"top_class": "Unknown", "confidence": 0.2, "all_scores": {}}})

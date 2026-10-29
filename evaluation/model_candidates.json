@@ -1,10 +1,10 @@
 {
   "root": "..",
-  "report_title": "Provisional cross-dataset model comparison",
-  "status": "provisional",
+  "report_title": "Supplementary cross-dataset benchmark",
+  "status": "benchmark",
   "notes": [
-    "AffectNet-val and Emotion-Domestic-val may have been used for early stopping or fine-tuning by some candidates, so this report must not be presented as an unbiased final selection.",
-    "Confirm the leader on a common independent test set that no candidate used during training or model selection."
+    "These common-split measurements are separate from the reference results.",
+    "The metric leader is descriptive only; all configured models remain deployable through the common backend."
   ],
   "candidates": [
     {

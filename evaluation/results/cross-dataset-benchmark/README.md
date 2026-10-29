@@ -1,9 +1,9 @@
-# Provisional cross-dataset model comparison
+# Supplementary cross-dataset benchmark
 
 All accuracy values come from `evaluation.cli` reports. Latency is the median
 single-face inference time on the machine that generated this report.
 
-> Status: **provisional**. AffectNet-val and Emotion-Domestic-val may have been used for early stopping or fine-tuning by some candidates, so this report must not be presented as an unbiased final selection. Confirm the leader on a common independent test set that no candidate used during training or model selection.
+> Status: **benchmark**. These common-split measurements are separate from the reference results. The metric leader is descriptive only; all configured models remain deployable through the common backend.
 
 ## Aggregate comparison
 
@@ -29,6 +29,8 @@ single-face inference time on the machine that generated this report.
 | yolo-rafdb | 0.8797 / 0.8157 | 0.4563 / 0.4353 | 0.8546 / 0.7000 |
 | yolo-affectnet-enhanced | 0.1079 / 0.0764 | 0.6340 / 0.6283 | 0.0964 / 0.0597 |
 
-## Provisional leader: cnn-dann
+## Benchmark metric leader: cnn-dann
 
 `cnn-dann` ranks first by mean cross-dataset Macro F1 (0.7568). The deterministic tie-break order is worst-dataset Macro F1, mean Accuracy, latency, model size, then name.
+
+This is a descriptive benchmark result, not selection of a final deployment model. All compared models remain available through the common backend.

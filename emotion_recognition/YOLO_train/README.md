@@ -193,7 +193,7 @@ label = CLASS_NAMES[probs.argmax()]
 
 ## Training settings
 
-The configuration files reproduce the best settings reported in the thesis (Table 4.1):
+The configuration files use the following training settings:
 
 | Setting | RAF-DB | AffectNet |
 | --- | --- | --- |
@@ -207,6 +207,6 @@ The configuration files reproduce the best settings reported in the thesis (Tabl
 | mixup / erasing | 0 / 0.2 | 0.1 / 0.4 |
 | hsv_h / hsv_s / hsv_v | 0.015 / 0.4 / 0.4 | 0.015 / 0.7 / 0.4 |
 
-The keys use Ultralytics argument names. Ultralytics' classification augmentation pipeline does not apply every detection-oriented argument (for example `degrees`, `shear`, and `mixup`); they are kept so the configuration matches the reported experiment.
+The keys use Ultralytics argument names. Ultralytics' classification augmentation pipeline does not apply every detection-oriented argument (for example `degrees`, `shear`, and `mixup`); they are retained for a complete experiment specification.
 
 Model weights and training runs (`runs/`) are not committed.

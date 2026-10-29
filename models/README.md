@@ -1,37 +1,35 @@
 # Local model inventory
 
 Model binaries are kept locally and ignored by Git.  This inventory records
-the team handoff mapping and the paths used by the unified evaluation tools.
-Do not treat a folder name or an earlier training metric as a final benchmark;
+the model mapping and paths used by the unified evaluation tools.
+Do not treat a folder name or a training metric as a comparable benchmark;
 all candidates must be evaluated on the same local splits with
 `evaluation.cli`.
 
-The original handoff packages are retained locally at
+The source model packages are stored locally at
 `emotion_recognition/ONNX_models/source_archives/ONNX_models.zip` and
-`runs/yolo/source_archives/weights.zip`.  The accompanying chat screenshot is
-stored under `models/handoff/` as the mapping evidence.
+`runs/yolo/source_archives/weights.zip`.
 
 ## Candidates
 
-| Family | Candidate | Local path | Handoff evidence |
+| Family | Candidate | Local path | Artifact details |
 | --- | --- | --- | --- |
-| Fusion | Stacked fusion ONNX | `models/fusion/best_model.onnx` | The team message identifies `best_model.onnx` as the fusion model. Embedded metadata describes four CNN outputs plus a balanced MLP. |
-| CNN/ONNX | ONNX 65.8 | `emotion_recognition/ONNX_models/ONNX_65_8/best_model.onnx` | Received in `ONNX_models.zip`. External tensor data must remain beside the ONNX file. |
-| CNN/ONNX | ONNX DANN | `emotion_recognition/ONNX_models/ONNX_dann/best_model.onnx` | Received in `ONNX_models.zip`. External tensor data must remain beside the ONNX file. |
-| CNN/ONNX | ONNX fine-tune 96 | `emotion_recognition/ONNX_models/ONNX_finetune_96/best_model.onnx` | Received in `ONNX_models.zip`; its supplied readme says AffectNet training followed by Emotion-Domestic fine-tuning. |
-| CNN/ONNX | RAF-DB 85 | `emotion_recognition/ONNX_models/RAF_DB_85/best_model.onnx` | Received in `ONNX_models.zip`. |
-| YOLO | RAF-DB YOLO11m | `runs/yolo/emotion_yolo11m_2026-03-27_19-30-21/weights/best.pt` | The supplied `args.yaml` names RAF-DB as the training data and an image size of 320. |
-| YOLO | AffectNet YOLO11m enhanced | `runs/yolo/emotion_yolo11m_enhance_2026-01-16_15-34-13/weights/best.pt` | The supplied `args.yaml` names AffectNet as the training data and an image size of 224. |
+| Fusion | Stacked fusion ONNX | `models/fusion/best_model.onnx` | Embedded metadata describes four CNN outputs plus a balanced MLP. |
+| CNN/ONNX | ONNX 65.8 | `emotion_recognition/ONNX_models/ONNX_65_8/best_model.onnx` | External tensor data must remain beside the ONNX file. |
+| CNN/ONNX | ONNX DANN | `emotion_recognition/ONNX_models/ONNX_dann/best_model.onnx` | External tensor data must remain beside the ONNX file. |
+| CNN/ONNX | ONNX fine-tune 96 | `emotion_recognition/ONNX_models/ONNX_finetune_96/best_model.onnx` | AffectNet training followed by Emotion-Domestic fine-tuning. |
+| CNN/ONNX | RAF-DB 85 | `emotion_recognition/ONNX_models/RAF_DB_85/best_model.onnx` | Self-contained ONNX model. |
+| YOLO | RAF-DB YOLO11m | `runs/yolo/emotion_yolo11m_2026-03-27_19-30-21/weights/best.pt` | `args.yaml` names RAF-DB as the training data and an image size of 320. |
+| YOLO | AffectNet YOLO11m enhanced | `runs/yolo/emotion_yolo11m_enhance_2026-01-16_15-34-13/weights/best.pt` | `args.yaml` names AffectNet as the training data and an image size of 224. |
 
 The complete YOLO run directories are retained under `runs/yolo/`, including
-`last.pt`, training arguments, curves, and the original validation confusion
-matrices.  The normal CNN models remain under
-`emotion_recognition/ONNX_models/`, matching the exporting code's established
-directory name.
+`last.pt`, training arguments, curves, and validation confusion matrices.  CNN
+models are stored under `emotion_recognition/ONNX_models/`, matching the export
+configuration.
 
 ## Runtime validation
 
-Each candidate has been loaded from its final local path and run once through
+Each candidate has been loaded from its configured local path and run once through
 the project's predictor adapter.  Every candidate produced a finite `(1, 7)`
 probability result whose row sums to one.  The YOLO adapters also normalized
 their source-specific class names and ordering into the project order:

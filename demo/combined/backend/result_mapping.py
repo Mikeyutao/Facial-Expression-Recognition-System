@@ -1,4 +1,4 @@
-"""P3-M2 adapter from P2 ``FrameResult`` to the original multi-face renderer.
+"""Adapter from ``FrameResult`` objects to multi-face renderer inputs.
 
 The adapter is intentionally model-free: M5 (or another caller) supplies
 expression results keyed by the *current frame's* complete-detection index.
@@ -37,7 +37,7 @@ def _validate_detections(detections: Any) -> np.ndarray | None:
 
 
 def _normalise_expression(value: Any) -> ExpressionResult | None:
-    """Accept the original or current M5 expression dictionary without guessing labels."""
+    """Accept supported expression dictionaries without guessing labels."""
     if value is None:
         return None
     if not isinstance(value, Mapping):
@@ -89,7 +89,7 @@ def _expressions_from_faces(frame_result: Mapping[str, Any], errors: list[dict[s
 
 
 def build_visible_face_pairs(frame_result: Mapping[str, Any], expression_results_by_index: Mapping[int, Any] | None = None, *, vis_thres: float = 0.6) -> tuple[list[FacePair], list[dict[str, Any]]]:
-    """Return original-renderer pairs and non-fatal per-face mapping errors.
+    """Return renderer pairs and non-fatal per-face mapping errors.
 
     ``detections is None`` means detection did not run and returns an empty
     pair list.  An empty ``(0, 15)`` array means detection ran with no faces;

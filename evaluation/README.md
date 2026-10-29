@@ -56,48 +56,54 @@ Each run writes:
 
 Run the same command against another split or dataset to perform a cross-dataset test. Real results are only produced when the corresponding checkpoint and licensed dataset are available; the repository does not include either.
 
-## Final model comparison and selection (P3)
+## Project model results (P3)
+
+`REFERENCE_MODEL_RESULTS.md` records the six non-Fusion CNN, DANN and YOLO
+results and reserves a seventh row for Fusion. The common-split results below
+are supplementary measurements and are kept separate from this reference table.
+
+## Supplementary cross-dataset benchmark
 
 After every candidate has been evaluated on the same datasets, copy
 `model_candidates.example.json` to `model_candidates.json`, replace its paths,
 and run:
 
 ```powershell
-python -m evaluation.model_selection `
+python -m evaluation.model_comparison `
   --manifest evaluation/model_candidates.json `
-  --output runs/final-selection
+  --output runs/model-comparison
 ```
 
 The generated table contains mean Accuracy, mean and worst-dataset Macro F1,
 model size, median single-face latency and FPS. See
-`FINAL_MODEL_SELECTION.md` for the non-fabrication rule and deterministic
-selection policy.
+`MODEL_COMPARISON.md` for the non-fabrication rule and comparison policy. The
+reported metric leader is descriptive only and is not a deployment decision.
 
 The local seven-candidate matrix is recorded in `model_candidates.json`. After
 the ignored model files and `runs/evaluation/matrix` reports are present, rerun
 the reproducible comparison with:
 
 ```powershell
-python -m evaluation.model_selection `
+python -m evaluation.model_comparison `
   --manifest evaluation/model_candidates.json `
-  --output evaluation/results/provisional-selection
+  --output evaluation/results/cross-dataset-benchmark
 ```
 
-The checked-in report is deliberately marked provisional because AffectNet-val
-and Emotion-Domestic-val may have participated in early stopping or fine-tuning
-for some supplied candidates. A final selection requires a common independent
-test set that was unseen by every candidate.
+The checked-in report is a supplementary benchmark. AffectNet-val and
+Emotion-Domestic-val may have participated in training decisions for some
+models, so these cross-dataset values are kept separate from the reference results.
+They are useful for analysis but do not determine model availability.
 
 ## GPU latency benchmark
 
-The GPU manifest uses the same accuracy reports and model-selection policy, but
+The GPU manifest uses the same supplementary reports and comparison policy, but
 remeasures single-image latency and FPS with every candidate explicitly assigned
 to CUDA. Run 10 warm-up inferences followed by 100 measured inferences:
 
 ```powershell
-python -m evaluation.model_selection `
+python -m evaluation.model_comparison `
   --manifest evaluation/model_candidates_gpu.json `
-  --output evaluation/results/provisional-selection-gpu `
+  --output evaluation/results/gpu-benchmark `
   --warmup-runs 10 `
   --measured-runs 100
 ```

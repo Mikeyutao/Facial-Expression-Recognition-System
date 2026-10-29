@@ -1,4 +1,4 @@
-"""Single-image RetinaFace detection from the original combined demo."""
+"""Single-image RetinaFace detection for the unified backend."""
 
 from pathlib import Path
 import time

@@ -1,4 +1,4 @@
-"""P2 media input processing built on the existing RetinaFace P1 API.
+"""Media input processing for the unified RetinaFace pipeline.
 
 The functions in this module return raw BGR frames and numeric face results.
 Classification, overlays, video encoding, and UI updates belong to later stages.
