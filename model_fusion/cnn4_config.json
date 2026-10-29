@@ -1,0 +1,45 @@
+{
+  "dataset_root": "E:/NUS/semester1/课程/Pattern Recognition Systems/project/datasets（数据集）",
+  "weights_root": "E:/NUS/semester1/课程/Pattern Recognition Systems/project/Facial-reco",
+  "dataset": "FER2013/images_by_split",
+  "dataset_name": "FER2013",
+  "output_dir": "runs/cnn4",
+  "cache_dir": "runs/cnn4/_cache",
+  "exclude_datasets": ["AffectNet_2026", "emotion-domestic", "RAF-DB"],
+  "seed": 42,
+  "batch_size": 8,
+  "final_model": "stack_mlp/balanced=True",
+  "hash_workers": 4,
+  "torch_threads": 4,
+  "lr_C": [0.01, 0.1, 1.0, 10.0],
+  "models": [
+    {
+      "id": "affectnet66",
+      "backbone": "convnext_tiny",
+      "checkpoint": "Efficientnet_train/runs/20260311-175736(66)/models/best_model.pth",
+      "input_size": 224,
+      "dann_backbone": false
+    },
+    {
+      "id": "finetune96",
+      "backbone": "tf_efficientnetv2_s",
+      "checkpoint": "Efficientnet_train/runs/20260313-173452_ft_domestic_96/models/best_model.pth",
+      "input_size": 224,
+      "dann_backbone": false
+    },
+    {
+      "id": "dann",
+      "backbone": "tf_efficientnetv2_s",
+      "checkpoint": "Efficientnet_train/runs/20260415-184053_domain_adaption/models/best_model.pth",
+      "input_size": 224,
+      "dann_backbone": true
+    },
+    {
+      "id": "raf85",
+      "backbone": "mobilenetv3_large_100",
+      "checkpoint": "Efficientnet_train/runs/20260112-152619_85%/models/best_model.pth",
+      "input_size": 224,
+      "dann_backbone": false
+    }
+  ]
+}
