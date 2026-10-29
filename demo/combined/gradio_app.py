@@ -160,6 +160,9 @@ APP_CSS = """
 .fer-stat .v {font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums;}
 .fer-footer {text-align: center; color: var(--body-text-color-subdued); font-size: .82rem;
   border-top: 1px solid var(--border-color-primary); padding-top: 12px;}
+/* Keep tall (portrait) media inside the viewport instead of stretching the page. */
+.fer-media video {max-height: min(480px, 70vh); width: 100%; object-fit: contain; background: #0b1215;}
+.fer-media img {max-height: min(480px, 70vh); max-width: 100%; width: auto; object-fit: contain;}
 .fer-live {display: flex; flex-direction: column; gap: 12px;}
 .fer-live-bar {display: flex; align-items: center; gap: 10px; flex-wrap: wrap;}
 .fer-live-btn {padding: 7px 16px; border-radius: 8px; font-weight: 600; cursor: pointer;
@@ -608,9 +611,14 @@ def create_app(controller: GradioController, info: AppInfo):
                         )
                         with gr.Row(equal_height=True):
                             image_input = gr.Image(
-                                type="numpy", sources=["upload", "clipboard"], label="Input image"
+                                type="numpy",
+                                sources=["upload", "clipboard"],
+                                label="Input image",
+                                elem_classes="fer-media",
                             )
-                            image_output = gr.Image(type="numpy", label="Annotated result", interactive=False)
+                            image_output = gr.Image(
+                                type="numpy", label="Annotated result", interactive=False, elem_classes="fer-media"
+                            )
                         with gr.Row():
                             image_button = gr.Button("Analyze image", variant="primary", scale=3)
                             image_clear = gr.Button("Clear", scale=1)
@@ -632,8 +640,8 @@ def create_app(controller: GradioController, info: AppInfo):
                             elem_classes="fer-hint",
                         )
                         with gr.Row(equal_height=True):
-                            video_input = gr.Video(label="Input video")
-                            video_output = gr.Video(label="Annotated video", interactive=False)
+                            video_input = gr.Video(label="Input video", elem_classes="fer-media")
+                            video_output = gr.Video(label="Annotated video", interactive=False, elem_classes="fer-media")
                         video_button = gr.Button("Analyze video", variant="primary")
                         video_stats = gr.HTML("")
                         with gr.Accordion("Run summary (JSON)", open=False):
