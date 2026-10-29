@@ -92,6 +92,23 @@ def _validate_bgr_image(img_raw):
         raise ValueError("img_raw must contain finite numeric BGR values")
 
 
+# PriorBox is generated in pure Python and dominates per-frame detection time,
+# while camera and video frames keep the same size; reuse it per frame shape.
+_PRIOR_CACHE = {}
+_PRIOR_CACHE_SIZE = 16
+
+
+def _cached_priors(cfg, height, width, device):
+    key = (cfg["name"], int(height), int(width), str(device))
+    priors = _PRIOR_CACHE.get(key)
+    if priors is None:
+        priors = PriorBox(cfg, image_size=(height, width)).forward().to(device)
+        if len(_PRIOR_CACHE) >= _PRIOR_CACHE_SIZE:
+            _PRIOR_CACHE.clear()
+        _PRIOR_CACHE[key] = priors
+    return priors
+
+
 def detect_faces(net, cfg, device, img_raw, args, print_timing=False):
     _validate_bgr_image(img_raw)
     if not getattr(net, "_retinaface_checkpoint_loaded", False):
@@ -115,8 +132,7 @@ def detect_faces(net, cfg, device, img_raw, args, print_timing=False):
         else:
             loc, conf, landms = net(img)
 
-        priorbox = PriorBox(cfg, image_size=(im_height, im_width))
-        priors = priorbox.forward().to(device)
+        priors = _cached_priors(cfg, im_height, im_width, device)
         prior_data = priors.data
         if loc.shape[1] != len(priors) or conf.shape[1] != len(priors) or landms.shape[1] != len(priors):
             raise ValueError("RetinaFace head count does not match generated priors")

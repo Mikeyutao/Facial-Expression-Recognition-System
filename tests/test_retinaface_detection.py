@@ -13,7 +13,7 @@ from Pytorch_Retinaface.models.retinaface import RetinaFace
 from Pytorch_Retinaface.utils.box_utils import decode, decode_landm
 from Pytorch_Retinaface.utils.nms.py_cpu_nms import py_cpu_nms
 from demo.combined.backend.expression_recognition import align_face, is_alignment_candidate
-from demo.combined.backend.face_detection import detect_faces, load_model, prepare_detector
+from demo.combined.backend.face_detection import _cached_priors, detect_faces, load_model, prepare_detector
 
 
 class MockDetector(torch.nn.Module):
@@ -59,6 +59,14 @@ class DetectionTests(unittest.TestCase):
                     self.assertEqual(landms.shape, (1, count, 10))
                     self.assertTrue(torch.allclose(conf.sum(-1), torch.ones(1, count), atol=1e-6))
                     self.assertEqual(loc.device.type, "cpu")
+
+    def test_priors_are_reused_per_frame_shape(self):
+        first = _cached_priors(cfg_mnet, 48, 64, torch.device("cpu"))
+        self.assertIs(_cached_priors(cfg_mnet, 48, 64, torch.device("cpu")), first)
+        self.assertTrue(torch.equal(first, PriorBox(cfg_mnet, (48, 64)).forward()))
+        other = _cached_priors(cfg_mnet, 64, 48, torch.device("cpu"))
+        self.assertEqual(len(other), len(PriorBox(cfg_mnet, (64, 48)).forward()))
+        self.assertIsNot(other, first)
 
     def test_decode_zero_offsets(self):
         prior = torch.tensor([[0.5, 0.5, 0.2, 0.4]])
