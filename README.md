@@ -1,8 +1,8 @@
 # Cross-Cultural Facial Expression Recognition System
 
-This repository contains the group implementation of a seven-class facial-expression recognition system. The planned pipeline detects and aligns faces with RetinaFace, classifies each aligned face with either YOLO11 or a transfer-learning CNN, and later exposes the selected model through a unified application.
+This repository contains the group implementation of a seven-class facial-expression recognition system. The pipeline detects and aligns faces with RetinaFace and classifies each aligned face with a configured YOLO, CNN or ONNX expression model. The supported deployable models share one backend interface and remain available for comparison and demonstration.
 
-The repository is being developed in four rounds. P0 established the environment and module boundaries. P1 added training and unified evaluation. P2 added portable model inference and the unified backend runner. P3 adds experiment comparison, final-model selection tooling, multi-face visualization, and a complete Gradio application.
+The repository is being developed in four rounds. P0 established the environment and module boundaries. P1 added training and unified evaluation. P2 added portable model inference and the unified backend runner. P3 adds multi-model result consolidation, multi-face visualization, and a complete Gradio application.
 
 ## Current components
 
@@ -12,7 +12,7 @@ The repository is being developed in four rounds. P0 established the environment
 | M2 | RetinaFace network, detection, cropping and alignment | `Pytorch_Retinaface/`, `demo/combined/backend/` |
 | M3 | YOLO training, class-imbalance experiments, inference and ONNX export | `emotion_recognition/YOLO_train/` |
 | M4 | CNN training, fine-tuning and domain adaptation | `emotion_recognition/backbone_train/` |
-| M5 | Environment, unified evaluation, model selection, backend runner and Gradio integration | `env_check.py`, `evaluation/`, `demo/combined/backend/runner.py`, `demo/combined/gradio_app.py` |
+| M5 | Environment, unified evaluation, model comparison, backend runner and Gradio integration | `env_check.py`, `evaluation/`, `demo/combined/backend/runner.py`, `demo/combined/gradio_app.py` |
 
 ## Shared model interface
 
@@ -169,7 +169,8 @@ Run `python -m demo.combined.e2e_validation --help` for the reproducible image/v
 - Model weights are not included.
 - The CNN training baseline still contains experiment-machine dataset and GPU settings. Update them before training.
 - P1 provides the evaluation code but no claimed benchmark numbers without the corresponding licensed datasets and trained checkpoints.
-- A final model cannot be named until all candidates have real reports for the same licensed test splits; `evaluation.model_selection` enforces this requirement.
+- The six non-Fusion model results are recorded in `evaluation/REFERENCE_MODEL_RESULTS.md`; the Fusion result remains pending.
+- The checked cross-dataset and GPU runs are supplementary M5 benchmarks. They do not choose a single deployment model: every configured ONNX or YOLO artifact remains deployable through the common backend.
 - Expression predictions describe visible facial appearance and must not be treated as a reliable measurement of a person's internal emotional state.
 
 ## Development rounds
@@ -179,5 +180,5 @@ Run `python -m demo.combined.e2e_validation --help` for the reproducible image/v
 | P0 | README, dependencies, environment verification |
 | P1 | Unified model evaluation code |
 | P2 | Unified backend runner for image, video, and webcam inference without Gradio |
-| P3 | Final evaluation, model selection, Gradio integration, and end-to-end testing |
+| P3 | Multi-model result consolidation, Gradio integration, and end-to-end testing |
 

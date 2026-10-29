@@ -38,9 +38,8 @@ DATASETS = {
     },
 }
 BASELINE_RUN = "baseline"
-# The ``ce`` ablation run uses exactly the Emotion-Domestic baseline settings, so
-# its weights are reused for the cross-dataset test instead of training twice.
-REUSED_BASELINES = {"emotion_domestic": "ce"}
+# The Emotion-Domestic ``ce`` run is the baseline for cross-dataset evaluation.
+BASELINE_ALIASES = {"emotion_domestic": "ce"}
 
 
 def ablation_weights(name):
@@ -48,8 +47,8 @@ def ablation_weights(name):
 
 
 def baseline_weights(dataset):
-    if dataset in REUSED_BASELINES:
-        return ablation_weights(REUSED_BASELINES[dataset])
+    if dataset in BASELINE_ALIASES:
+        return ablation_weights(BASELINE_ALIASES[dataset])
     return f"runs/yolo/{dataset}/{BASELINE_RUN}/weights/best.pt"
 
 
@@ -82,7 +81,7 @@ def plan_commands(device="0"):
 
     commands.append("# Cross-dataset tests: train on each dataset, test on all three")
     for dataset, info in DATASETS.items():
-        if dataset in REUSED_BASELINES:
+        if dataset in BASELINE_ALIASES:
             continue
         commands.append(
             f"{train} --config {CONFIG_DIR}/{info['config']} --name {BASELINE_RUN} --device {device}"

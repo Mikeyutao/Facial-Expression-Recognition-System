@@ -1,4 +1,4 @@
-"""Five-point alignment extracted from the original combined demo."""
+"""Five-point face alignment for expression recognition."""
 
 import cv2
 import numpy as np

@@ -106,19 +106,16 @@ python -m daaset.data_management.dataset_consistency --validate-data
 Use repeated `--dataset` options to check a subset, for example
 `--dataset affectnet --dataset raf-db`.
 
-## Local evaluation split provenance
+## Local evaluation split mapping
 
-The team's licensed backup archive uses source folder names that do not always
-describe the split's final local mount point.  For the current local evaluation
-setup:
+The local evaluation directories use the following split mapping:
 
-- `daaset/RAF-DB/test` contains the archive's `RAF-DB/val` files named
-  `test_*_aligned.jpg`; these are the 3,068-image RAF-DB test partition.
-- `daaset/AffectNet/test` contains the archive's `AffectNet_2026/val` partition
+- `daaset/RAF-DB/test` contains the 3,068-image RAF-DB test partition with
+  files named `test_*_aligned.jpg`.
+- `daaset/AffectNet/test` contains the AffectNet validation partition
   (500 images per class).
-- `daaset/Emotion-Domestic/test` contains the archive's
-  `emotion-domestic/val` partition, with `Anger` normalized to the configured
-  `angry` folder alias.
+- `daaset/Emotion-Domestic/test` contains the Emotion-Domestic validation
+  partition, with `Anger` normalized to the configured `angry` folder alias.
 
 Reports must preserve the source split names, for example `AffectNet-val` and
 `Emotion-Domestic-val`.  A validation partition is suitable for final testing

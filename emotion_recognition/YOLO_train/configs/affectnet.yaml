@@ -1,5 +1,5 @@
 # YOLO11 classification settings for AffectNet.
-# Hyperparameters follow the best configuration reported in the thesis (Table 4.1).
+# Hyperparameters for the AffectNet training run.
 # Paths are relative to the repository root.
 
 model: yolo11m-cls.pt

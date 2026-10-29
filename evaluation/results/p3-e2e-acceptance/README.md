@@ -5,7 +5,7 @@ Status: **passed** on 2026-10-28.
 This check used the production M5 path rather than test doubles:
 
 - RetinaFace MobileNet0.25 detector on CUDA;
-- the selected `cnn-dann` ONNX expression model on CUDA;
+- the `cnn-dann` ONNX model as the reference expression model for this acceptance run;
 - the shared image, video, webcam and Gradio integration code.
 
 ## Results
@@ -22,6 +22,10 @@ This check used the production M5 path rather than test doubles:
 The image inference time in the raw report includes initial ONNX CUDA session
 warm-up and is not used as a steady-state latency figure. The separate M5 GPU
 benchmark remains the source for model latency and throughput claims.
+
+This acceptance run validates one configured model through the complete media
+and UI path. It does not exclude the other YOLO, CNN or ONNX models supported by
+the shared runner.
 
 Generated media and detailed raw reports are retained locally under
 `runs/m5-p3-acceptance/`. Model weights and test media remain local and are not

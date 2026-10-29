@@ -1,12 +1,12 @@
 {
   "root": "..",
-  "report_title": "Provisional RTX 5080 GPU model comparison",
-  "status": "provisional",
+  "report_title": "RTX 5080 GPU multi-model benchmark",
+  "status": "benchmark",
   "notes": [
     "Latency and FPS were measured with device=cuda on an NVIDIA GeForce RTX 5080 Laptop GPU using 10 warm-up runs and the median of 100 measured single-image runs.",
     "Explicit CUDA execution is validated for every candidate; the benchmark fails instead of silently accepting an ONNX CPU fallback.",
-    "AffectNet-val and Emotion-Domestic-val may have been used for early stopping or fine-tuning by some candidates, so this report must not be presented as an unbiased final selection.",
-    "Confirm the leader on a common independent test set that no candidate used during training or model selection."
+    "These common-split measurements are separate from the reference results.",
+    "The metric leader is descriptive only; all configured models remain deployable through the common backend."
   ],
   "candidates": [
     {

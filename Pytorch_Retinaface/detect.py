@@ -1,4 +1,4 @@
-"""Independent bbox cropping from the original RetinaFace detect script."""
+"""RetinaFace bounding-box filtering and face-cropping utilities."""
 
 import numpy as np
 

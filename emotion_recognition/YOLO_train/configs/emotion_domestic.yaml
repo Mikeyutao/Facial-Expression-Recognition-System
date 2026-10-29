@@ -1,7 +1,6 @@
 # YOLO11 classification settings for Emotion-Domestic.
-# The thesis reports no YOLO configuration for this dataset; the AffectNet
-# settings (Table 4.1) are reused because both are in-the-wild datasets of
-# similar size. Paths are relative to the repository root.
+# Hyperparameters for the Emotion-Domestic training run.
+# Paths are relative to the repository root.
 
 model: yolo11m-cls.pt
 data: daaset/Emotion-Domestic

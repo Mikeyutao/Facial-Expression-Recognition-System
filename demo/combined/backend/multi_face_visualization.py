@@ -1,7 +1,7 @@
-"""Faithful OpenCV multi-face renderer migrated for P3-M2.
+"""OpenCV multi-face expression visualization.
 
 The public drawing functions modify a uint8 BGR image in place and return
-``None``, matching the original combined demo.  Use
+``None``. Use
 ``result_mapping.render_frame_result`` when the source frame must be retained.
 """
 
@@ -170,7 +170,7 @@ def _plan_expression_pill(img_raw, line1, line2, x1, y1, x2, y2, color_bgr, all_
         (x2 + gap, center_y - pill_height // 2, 3, (x2, center_y), (x2 + gap, center_y)),
         (x1 - gap - pill_width, y1 - gap - pill_height, 4, (x1, y1), (x1 - gap, y1 - gap)),
         (x2 + gap, y1 - gap - pill_height, 5, (x2, y1), (x2 + gap, y1 - gap)),
-        # Offset top/bottom alternatives preserve the original overall
+        # Offset top/bottom alternatives preserve the overall
         # placement strategy while giving dense grids a way around score text.
         (center_x - pill_width // 2 - pill_width // 3, y1 - gap - pill_height, 6, (center_x, y1), (center_x, y1 - gap)),
         (center_x - pill_width // 2 + pill_width // 3, y1 - gap - pill_height, 7, (center_x, y1), (center_x, y1 - gap)),
@@ -256,12 +256,12 @@ def draw_all_faces_with_layout(img_raw, face_pairs):
 
 
 def draw_detection_and_expression(img_raw, detection, expression_result=None):
-    """Original single-face compatibility wrapper."""
+    """Draw a single detected face and its expression result."""
     draw_all_faces_with_layout(img_raw, [(detection, expression_result)])
 
 
 def draw_expression_only(img_raw, detection, expression_result):
-    """Original compatibility helper; new multi-face code uses the main entry point."""
+    """Draw one face from a detection row and expression result."""
     if expression_result is None or (expression_result["top_class"] == "Unknown" and expression_result["confidence"] <= 0.0):
         return
     b = list(map(int, detection))

@@ -1,0 +1,9 @@
+candidate_name,model_family,evaluation_dataset_or_domain,accuracy,macro_f1,macro_recall,top5_accuracy,notes
+cnn-rafdb-85,CNN,RAF-DB,0.850,0.770,0.762,,
+cnn-65-8,CNN,AffectNet,0.660,0.660,0.660,,
+cnn-finetune-96,CNN fine-tune,Emotion-Domestic,0.962,0.921,0.922,,
+cnn-dann,DANN,AffectNet source domain,0.651,0.649,0.651,,source/target harmonic validation accuracy 0.776; domain accuracy 0.635
+cnn-dann,DANN,Emotion-Domestic target domain,0.960,0.912,0.905,,source/target harmonic validation accuracy 0.776; domain accuracy 0.635
+yolo-rafdb,YOLO,RAF-DB,0.881,,,0.995,
+yolo-affectnet-enhanced,YOLO,AffectNet,0.634,,,0.982,
+fusion,Fusion,pending,,,,,result pending

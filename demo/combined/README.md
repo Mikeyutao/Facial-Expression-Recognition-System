@@ -1,6 +1,6 @@
 # Complete Gradio demo and P3 acceptance
 
-The Gradio application is a UI adapter around `UnifiedRunner`. It does not contain a second inference implementation or hard-coded machine paths. Supply one RetinaFace checkpoint and one final expression checkpoint when launching it.
+The Gradio application is a UI adapter around `UnifiedRunner`. It does not contain a second inference implementation or hard-coded machine paths. Supply one RetinaFace checkpoint and any supported deployable expression checkpoint when launching it. Each application process loads one configured expression model; changing the backend and checkpoint arguments switches models without changing the application code.
 
 ## Launch
 
@@ -43,4 +43,4 @@ The acceptance command fails if the annotated files are empty, the image has no
 classified face, or the demonstration video has no detected faces. Use media
 that visibly contains at least one face.
 
-The repository does not include licensed datasets or trained weights, so real accuracy figures and a meaningful demo artifact must be generated with the team's final checkpoints. Tests use controlled doubles for camera lifecycle and UI contracts rather than claiming a physical-camera result.
+The repository does not include licensed datasets or trained weights, so real accuracy figures and meaningful demo artifacts require the configured checkpoints. Tests use controlled doubles for camera lifecycle and UI contracts rather than claiming a physical-camera result.

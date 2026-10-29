@@ -1,4 +1,4 @@
-"""Compare evaluated models and select a deployable expression classifier.
+"""Compare and rank deployable expression classifiers.
 
 The input is a JSON manifest whose candidates point at reports produced by
 ``evaluation.cli``.  Accuracy is never inferred from filenames or checkpoints:
@@ -80,7 +80,7 @@ def model_artifact_size_bytes(weights: str | Path) -> int:
 
         model = onnx.load(str(model_path), load_external_data=False)
     except Exception:
-        # Keep selection compatible with minimal/fake ONNX fixtures. Real
+        # Keep comparison compatible with minimal/fake ONNX fixtures. Real
         # candidates are validated by the predictor before benchmarking.
         return total
 
@@ -223,7 +223,7 @@ def summarize_candidate(
     )
 
 
-def select_candidate(summaries: list[CandidateSummary]) -> CandidateSummary:
+def top_ranked_candidate(summaries: list[CandidateSummary]) -> CandidateSummary:
     if not summaries:
         raise ValueError("No complete model candidates were supplied")
     expected = set(summaries[0].datasets)
@@ -247,13 +247,13 @@ def _fmt(value: float | None, digits: int = 4) -> str:
     return "not measured" if value is None else f"{value:.{digits}f}"
 
 
-def write_selection_report(
+def write_comparison_report(
     summaries: list[CandidateSummary],
-    selected: CandidateSummary,
+    top_ranked: CandidateSummary,
     output_dir: str | Path,
     *,
-    report_title: str = "Final model selection",
-    status: str = "final",
+    report_title: str = "Multi-model comparison",
+    status: str = "benchmark",
     notes: list[str] | None = None,
 ) -> Path:
     output = Path(output_dir).expanduser().resolve()
@@ -279,17 +279,17 @@ def write_selection_report(
     payload = {
         "status": status,
         "notes": notes or [],
-        "selection_policy": [
+        "comparison_policy": [
             "highest mean cross-dataset Macro F1",
             "highest worst-dataset Macro F1",
             "highest mean Accuracy",
             "lowest median single-image latency",
             "smallest model size",
         ],
-        "selected_model": asdict(selected),
+        "benchmark_metric_leader": asdict(top_ranked),
         "candidates": [asdict(item) for item in summaries],
     }
-    (output / "selection.json").write_text(
+    (output / "comparison.json").write_text(
         json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
         newline="\n",
@@ -337,15 +337,16 @@ def write_selection_report(
             + " |"
         )
 
-    selected_heading = "Selected model" if status == "final" else "Provisional leader"
     lines.extend(
         [
             "",
-            f"## {selected_heading}: {selected.name}",
+            f"## Benchmark metric leader: {top_ranked.name}",
             "",
-            f"`{selected.name}` ranks first by mean cross-dataset Macro F1 "
-            f"({selected.mean_macro_f1:.4f}). The deterministic tie-break order is "
+            f"`{top_ranked.name}` ranks first by mean cross-dataset Macro F1 "
+            f"({top_ranked.mean_macro_f1:.4f}). The deterministic tie-break order is "
             "worst-dataset Macro F1, mean Accuracy, latency, model size, then name.",
+            "This is a descriptive benchmark result, not selection of a final deployment model. "
+            "All compared models remain available through the common backend.",
             "",
         ]
     )
@@ -355,7 +356,7 @@ def write_selection_report(
     return output
 
 
-def run_selection(
+def run_comparison(
     manifest_path: str | Path,
     output_dir: str | Path,
     *,
@@ -379,31 +380,31 @@ def run_selection(
         )
         for candidate in candidates
     ]
-    selected = select_candidate(summaries)
-    report_title = str(payload.get("report_title", "Final model selection")).strip()
+    top_ranked = top_ranked_candidate(summaries)
+    report_title = str(payload.get("report_title", "Multi-model comparison")).strip()
     status = str(payload.get("status", "final")).strip().lower()
     notes = payload.get("notes", [])
-    if status not in {"final", "provisional"}:
-        raise ValueError("Manifest status must be 'final' or 'provisional'")
+    if status not in {"benchmark", "final"}:
+        raise ValueError("Manifest status must be 'benchmark' or 'final'")
     if not report_title:
         raise ValueError("Manifest report_title must be non-empty")
     if not isinstance(notes, list) or any(not isinstance(note, str) for note in notes):
         raise ValueError("Manifest notes must be a list of strings")
-    output = write_selection_report(
+    output = write_comparison_report(
         summaries,
-        selected,
+        top_ranked,
         output_dir,
         report_title=report_title,
         status=status,
         notes=notes,
     )
-    return summaries, selected, output
+    return summaries, top_ranked, output
 
 
 def parse_args(argv=None):
-    parser = argparse.ArgumentParser(description="Compare evaluated models and select the final model")
+    parser = argparse.ArgumentParser(description="Compare and rank deployable expression models")
     parser.add_argument("--manifest", required=True)
-    parser.add_argument("--output", default="runs/final-selection")
+    parser.add_argument("--output", default="runs/model-comparison")
     parser.add_argument("--skip-benchmark", action="store_true")
     parser.add_argument("--warmup-runs", type=int, default=3)
     parser.add_argument("--measured-runs", type=int, default=20)
@@ -412,16 +413,16 @@ def parse_args(argv=None):
 
 def main(argv=None):
     args = parse_args(argv)
-    _, selected, output = run_selection(
+    _, top_ranked, output = run_comparison(
         args.manifest,
         args.output,
         benchmark=not args.skip_benchmark,
         warmup_runs=args.warmup_runs,
         measured_runs=args.measured_runs,
     )
-    print(f"Selected model: {selected.name}")
+    print(f"Benchmark metric leader: {top_ranked.name}")
     print(f"Report: {output}")
-    return selected
+    return top_ranked
 
 
 if __name__ == "__main__":

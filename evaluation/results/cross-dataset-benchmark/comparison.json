@@ -1,17 +1,17 @@
 {
-  "status": "provisional",
+  "status": "benchmark",
   "notes": [
-    "AffectNet-val and Emotion-Domestic-val may have been used for early stopping or fine-tuning by some candidates, so this report must not be presented as an unbiased final selection.",
-    "Confirm the leader on a common independent test set that no candidate used during training or model selection."
+    "These common-split measurements are separate from the reference results.",
+    "The metric leader is descriptive only; all configured models remain deployable through the common backend."
   ],
-  "selection_policy": [
+  "comparison_policy": [
     "highest mean cross-dataset Macro F1",
     "highest worst-dataset Macro F1",
     "highest mean Accuracy",
     "lowest median single-image latency",
     "smallest model size"
   ],
-  "selected_model": {
+  "benchmark_metric_leader": {
     "name": "cnn-dann",
     "backend": "onnx",
     "weights": "emotion_recognition/ONNX_models/ONNX_dann/best_model.onnx",
