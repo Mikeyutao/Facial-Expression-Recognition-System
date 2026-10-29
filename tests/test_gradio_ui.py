@@ -6,13 +6,16 @@ import tempfile
 import unittest
 from argparse import Namespace
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import ANY, MagicMock, patch
 
 import numpy as np
 
 from demo.combined.gradio_app import (
     APP_HEAD,
     DISCLAIMER,
+    ENGLISH_LOCALE_SCRIPT,
+    LIVE_FRAME_ROUTE,
+    EnglishLocaleMiddleware,
     AppInfo,
     GradioController,
     analyze_image,
@@ -20,6 +23,8 @@ from demo.combined.gradio_app import (
     analyze_webcam_frame,
     face_cards_html,
     launch_app,
+    live_panel_html,
+    live_routes,
     model_card_html,
     video_stats_html,
 )
@@ -129,11 +134,37 @@ class WrapperTests(unittest.TestCase):
             theme=theme,
             css=__import__("demo.combined.gradio_app", fromlist=["APP_CSS"]).APP_CSS,
             head=APP_HEAD,
+            app_kwargs=ANY,
         )
+        app_kwargs = queued.launch.call_args.kwargs["app_kwargs"]
+        self.assertEqual([item.cls for item in app_kwargs["middleware"]], [EnglishLocaleMiddleware])
+        self.assertNotIn("routes", app_kwargs)
 
-    def test_head_script_switches_gradio_to_english(self):
-        self.assertIn('changeLocale("en")', APP_HEAD)
-        self.assertTrue(APP_HEAD.strip().startswith("<script>"))
+    def test_html_pages_get_the_english_locale_script_first(self):
+        from fastapi import FastAPI
+        from fastapi.responses import HTMLResponse, JSONResponse
+        from fastapi.testclient import TestClient
+        from starlette.middleware import Middleware
+
+        server = FastAPI(middleware=[Middleware(EnglishLocaleMiddleware)])
+        server.get("/")(lambda: HTMLResponse("<html><head><title>x</title></head></html>"))
+        server.get("/data")(lambda: JSONResponse({"head": "<head>"}))
+        client = TestClient(server)
+
+        page = client.get("/")
+        self.assertTrue(page.text.startswith("<html><head>" + ENGLISH_LOCALE_SCRIPT + "<title>"))
+        self.assertEqual(int(page.headers["content-length"]), len(page.content))
+        self.assertEqual(client.get("/data").json(), {"head": "<head>"})
+        self.assertIn('"language", "en"', ENGLISH_LOCALE_SCRIPT)
+
+    def test_launch_helper_mounts_live_route_when_given_a_controller(self):
+        app = MagicMock()
+        args = Namespace(server_name="127.0.0.1", server_port=7860, share=False)
+        with tempfile.TemporaryDirectory() as tmp:
+            controller = GradioController(StubRunner([]), output_dir=tmp)
+            launch_app(app, args, controller=controller)
+        routes = app.queue.return_value.launch.call_args.kwargs["app_kwargs"]["routes"]
+        self.assertEqual([route.path for route in routes], [LIVE_FRAME_ROUTE])
 
     def test_wrappers_keep_controller_outputs_and_add_cards(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -156,6 +187,46 @@ class WrapperTests(unittest.TestCase):
             self.assertTrue(Path(output).is_file())
             self.assertIn("1.2 s", stats)
             self.assertEqual(summary["frames"], 20)
+
+
+class LiveModeTests(unittest.TestCase):
+    def setUp(self):
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.controller = GradioController(StubRunner([face("Happy", HAPPY)]), output_dir=self._tmp.name)
+        self.client = TestClient(FastAPI(routes=live_routes(self.controller)))
+
+    @staticmethod
+    def jpeg(width=64, height=48):
+        import cv2
+
+        return cv2.imencode(".jpg", np.zeros((height, width, 3), dtype=np.uint8))[1].tobytes()
+
+    def test_frame_returns_detections_without_pixels(self):
+        response = self.client.post(LIVE_FRAME_ROUTE, content=self.jpeg(), headers={"Content-Type": "image/jpeg"})
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual((payload["width"], payload["height"]), (64, 48))
+        self.assertEqual(payload["faces"][0]["expression"]["label"], "Happy")
+        self.assertIn("server_ms", payload)
+        self.assertNotIn("frame_bgr", payload)
+
+    def test_bad_frames_are_rejected(self):
+        self.assertEqual(self.client.post(LIVE_FRAME_ROUTE, content=b"").status_code, 400)
+        response = self.client.post(LIVE_FRAME_ROUTE, content=b"not an image")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("decode", response.json()["error"])
+
+    def test_panel_carries_route_classes_and_controls(self):
+        html = live_panel_html(CLASS_NAMES)
+        self.assertIn(f'data-route="{LIVE_FRAME_ROUTE.lstrip("/")}"', html)
+        self.assertIn("&quot;Neutral&quot;", html)
+        for text in ('data-fer-live="start"', 'data-fer-live="stop"', "<video", "<canvas", 'data-stat="analysis"'):
+            self.assertIn(text, html)
+        self.assertIn("data-fer-live", APP_HEAD)
 
 
 if __name__ == "__main__":
