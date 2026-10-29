@@ -268,6 +268,6 @@ def draw_expression_only(img_raw, detection, expression_result):
     x1, y1, x2, y2 = b[:4]
     color_bgr = _face_color_bgr(0)
     line1 = f"#1  {expression_result['top_class']}"
-    line2 = f"置信度 {expression_result['confidence'] * 100:.1f}%"
+    line2 = f"confidence {expression_result['confidence'] * 100:.1f}%"
     plan = _plan_expression_pill(img_raw, line1, line2, x1, y1, x2, y2, color_bgr, [(x1, y1, x2, y2)], [], [], cv2.FONT_HERSHEY_DUPLEX, margin=6, gap=8)
     _draw_expression_pill_with_leader(img_raw, line1, line2, x1, y1, x2, y2, plan["pill_rect"], plan["anchor_face"], plan["anchor_pill"], plan["color_bgr"], plan["font"], plan["scale1"], plan["scale2"], plan["thickness"], plan["pad_x"], plan["pad_y"], plan["line_gap"])
