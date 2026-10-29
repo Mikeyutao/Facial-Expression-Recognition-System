@@ -151,7 +151,7 @@ Annotated media and structured JSON/JSONL results can be written under `runs/inf
 
 ## Gradio demonstration (M5 P3)
 
-The Gradio interface supports uploaded images, uploaded videos and browser webcam streaming. It uses the same detector, classifier and multi-face result mapping as the command-line runner. All launch paths apply the project theme and CSS through Gradio 6's `launch()` API:
+The Gradio interface supports uploaded images, uploaded videos and browser webcam input, including a high-frame-rate webcam mode that keeps the camera preview in the browser and overlays the latest detections. It uses the same detector, classifier and multi-face result mapping as the command-line runner. All launch paths apply the project theme and CSS through Gradio 6's `launch()` API:
 
 ```powershell
 python -m demo.combined.gradio_app `

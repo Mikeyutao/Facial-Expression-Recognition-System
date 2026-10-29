@@ -13,6 +13,7 @@ from html import escape
 import json
 from pathlib import Path
 import threading
+import time
 from typing import Any, Sequence
 import uuid
 
@@ -20,6 +21,11 @@ import cv2
 import numpy as np
 
 from demo.combined.backend.runner import UnifiedRunner, frame_summary
+
+# The high-frame-rate webcam mode keeps the camera preview in the browser and
+# only posts compressed frames here; the reply carries detections, not pixels.
+LIVE_FRAME_ROUTE = "/fer/live/frame"
+MAX_LIVE_FRAME_BYTES = 4 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -86,6 +92,22 @@ class GradioController:
             return None, {"status": "waiting for camera frame"}
         return self.process_image(frame_rgb)
 
+    def process_live_frame(self, encoded: bytes) -> dict[str, Any]:
+        """Classify one JPEG/PNG camera frame and return detections without an annotated image."""
+        frame_bgr = cv2.imdecode(np.frombuffer(encoded, dtype=np.uint8), cv2.IMREAD_COLOR)
+        if frame_bgr is None:
+            raise ValueError("Could not decode the camera frame")
+        started = time.perf_counter()
+        with self._lock:
+            result = self.runner.process_image(image_numpy=frame_bgr, input_color="bgr")
+        summary = frame_summary(result)
+        summary.update(
+            width=int(frame_bgr.shape[1]),
+            height=int(frame_bgr.shape[0]),
+            server_ms=round((time.perf_counter() - started) * 1000.0, 2),
+        )
+        return summary
+
     def process_video(self, video: Any) -> tuple[str, dict[str, Any]]:
         source = _media_path(video)
         output = self.output_dir / f"video-{uuid.uuid4().hex}.mp4"
@@ -138,20 +160,251 @@ APP_CSS = """
 .fer-stat .v {font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums;}
 .fer-footer {text-align: center; color: var(--body-text-color-subdued); font-size: .82rem;
   border-top: 1px solid var(--border-color-primary); padding-top: 12px;}
+.fer-live {display: flex; flex-direction: column; gap: 12px;}
+.fer-live-bar {display: flex; align-items: center; gap: 10px; flex-wrap: wrap;}
+.fer-live-btn {padding: 7px 16px; border-radius: 8px; font-weight: 600; cursor: pointer;
+  border: 1px solid var(--border-color-primary); background: var(--block-background-fill);
+  color: var(--body-text-color);}
+.fer-live-btn.primary {background: var(--primary-500); border-color: var(--primary-500); color: #fff;}
+.fer-live-btn:disabled {opacity: .45; cursor: default;}
+.fer-live-status {font-size: .88rem; color: var(--body-text-color-subdued);}
+.fer-live-stage {position: relative; border-radius: 12px; overflow: hidden; background: #0b1215;
+  min-height: 240px; display: flex; align-items: center; justify-content: center;}
+.fer-live-stage video {display: block; width: 100%; height: auto; transform: scaleX(-1);}
+.fer-live-stage canvas {position: absolute; left: 0; top: 0; pointer-events: none;}
+.fer-live-stage .idle {position: absolute; color: #94a3b8; font-size: .92rem;}
 """
 
-# Gradio localizes its built-in strings (upload hints, footer, settings) from the
-# browser language. Switch its locale to English before the components mount so
-# the whole interface stays in one language.
-APP_HEAD = """<script>
+# Gradio localizes its built-in strings (upload hints, footer, settings) from
+# ``navigator.language`` while the page boots, before ``launch(head=...)`` scripts
+# are injected. This tag goes into the served HTML itself so it runs first and the
+# whole interface stays in English.
+ENGLISH_LOCALE_SCRIPT = (
+    '<script>for (const [key, value] of [["language", "en"], ["languages", ["en"]]]) '
+    "Object.defineProperty(navigator, key, {configurable: true, get: () => value});</script>"
+)
+
+
+class EnglishLocaleMiddleware:
+    """ASGI middleware that inserts ``ENGLISH_LOCALE_SCRIPT`` at the top of HTML pages."""
+
+    def __init__(self, app: Any):
+        self.app = app
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope["type"] != "http" or scope["method"] != "GET":
+            await self.app(scope, receive, send)
+            return
+        held: dict[str, Any] = {}
+        chunks: list[bytes] = []
+
+        async def send_with_locale(message: dict[str, Any]) -> None:
+            if message["type"] == "http.response.start":
+                headers = dict(message.get("headers", []))
+                html = headers.get(b"content-type", b"").startswith(b"text/html")
+                if html and b"content-encoding" not in headers:
+                    held["start"] = message
+                    return
+            elif "start" in held and message["type"] == "http.response.body":
+                chunks.append(message.get("body", b""))
+                if message.get("more_body"):
+                    return
+                body = b"".join(chunks).replace(b"<head>", b"<head>" + ENGLISH_LOCALE_SCRIPT.encode(), 1)
+                start = held.pop("start")
+                headers = [(k, v) for k, v in start["headers"] if k.lower() != b"content-length"]
+                headers.append((b"content-length", str(len(body)).encode()))
+                await send({**start, "headers": headers})
+                await send({"type": "http.response.body", "body": body})
+                return
+            await send(message)
+
+        await self.app(scope, receive, send_with_locale)
+
+
+APP_HEAD = r"""<script>
+// High-frame-rate webcam mode: the browser shows the camera at its native rate and
+// draws the latest detections on a canvas, while frames go to the backend one at a time.
 (() => {
-  const core = performance
-    .getEntriesByType("resource")
-    .map((entry) => entry.name)
-    .find((name) => /\\/assets\\/core-[^/?]+\\.js/.test(name));
-  if (core) {
-    import(core).then((module) => module.changeLocale && module.changeLocale("en")).catch(() => {});
+  const COLORS = ["#14b8a6", "#f59e0b", "#6366f1", "#ef4444", "#22c55e", "#ec4899"];
+  const MAX_SIDE = 640;
+  const state = {root: null, stream: null, running: false, result: null, latency: null,
+    shown: [], analysed: [], cardsAt: 0, statsAt: 0};
+  const q = (sel) => state.root && state.root.querySelector(sel);
+  const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+  const esc = (text) => String(text).replace(/[&<>"']/g, (c) =>
+    ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
+  const visible = () => state.root && state.root.isConnected && state.root.offsetParent !== null;
+  const setText = (sel, text) => { const el = q(sel); if (el) el.textContent = text; };
+  const perSecond = (times) => {
+    const now = performance.now();
+    while (times.length && now - times[0] > 1000) times.shift();
+    return times.length;
+  };
+
+  function cardsHtml(faces) {
+    if (!faces.length) return `<div class="fer-empty">${esc(state.root.dataset.empty)}</div>`;
+    const classes = JSON.parse(state.root.dataset.classes);
+    return '<div class="fer-faces">' + faces.map((face, i) => {
+      const score = `detector ${Number(face.score).toFixed(2)}`;
+      const e = face.expression;
+      if (!e) {
+        return `<div class="fer-face missing"><div class="head"><span class="tag">Face ${i + 1}: ` +
+          `not classified</span><span class="meta">${score}</span></div></div>`;
+      }
+      const rows = classes.map((name) => {
+        const value = Math.min(Math.max(Number((e.probabilities || {})[name] || 0), 0), 1) * 100;
+        return `<div class="fer-bar${name === e.label ? " top" : ""}"><span>${esc(name)}</span>` +
+          `<div class="track"><div class="fill" style="width:${value.toFixed(1)}%"></div></div>` +
+          `<span class="pct">${value.toFixed(1)}%</span></div>`;
+      }).join("");
+      return `<div class="fer-face"><div class="head"><span class="tag">Face ${i + 1}: ${esc(e.label)}` +
+        `</span><span class="meta">${score}</span></div>${rows}</div>`;
+    }).join("") + "</div>";
   }
+
+  function updateStats() {
+    const now = performance.now();
+    if (now - state.statsAt < 250) return;
+    state.statsAt = now;
+    setText('[data-stat="display"]', `${perSecond(state.shown)}`);
+    setText('[data-stat="analysis"]', `${perSecond(state.analysed)}`);
+    setText('[data-stat="latency"]', state.latency == null ? "-" : `${Math.round(state.latency)} ms`);
+    setText('[data-stat="faces"]', state.result ? `${state.result.faces.length}` : "-");
+  }
+
+  function drawOverlay() {
+    const video = q("video"), canvas = q("canvas");
+    const w = video.clientWidth, h = video.clientHeight, dpr = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const result = state.result;
+    if (!result || !result.width) return;
+    const sx = w / result.width, sy = h / result.height;
+    ctx.font = "600 14px sans-serif";
+    result.faces.forEach((face, i) => {
+      const [x1, y1, x2, y2] = face.bbox;
+      // The preview is mirrored like a selfie camera, so mirror the boxes too.
+      const left = w - x2 * sx, top = y1 * sy, bw = (x2 - x1) * sx, bh = (y2 - y1) * sy;
+      const color = COLORS[i % COLORS.length];
+      const e = face.expression;
+      const label = e ? `${i + 1} ${e.label} ${(e.confidence * 100).toFixed(0)}%` : `${i + 1} not classified`;
+      const tagWidth = ctx.measureText(label).width + 12, tagTop = top >= 24 ? top - 24 : top + bh;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = color;
+      ctx.strokeRect(left, top, bw, bh);
+      ctx.fillStyle = color;
+      ctx.fillRect(left - 1.5, tagTop, tagWidth, 22);
+      ctx.fillStyle = "#fff";
+      ctx.fillText(label, left + 4.5, tagTop + 16);
+    });
+  }
+
+  function render() {
+    if (!state.running) return;
+    if (!visible()) { stop("Camera stopped because the panel was hidden."); return; }
+    drawOverlay();
+    updateStats();
+    requestAnimationFrame(render);
+  }
+
+  function countFrames(video) {
+    if (!video.requestVideoFrameCallback) return;
+    const tick = () => { if (!state.running) return; state.shown.push(performance.now()); video.requestVideoFrameCallback(tick); };
+    video.requestVideoFrameCallback(tick);
+  }
+
+  async function analyse() {
+    const video = q("video"), grab = document.createElement("canvas");
+    while (state.running) {
+      // Checked here as well because animation frames pause while the page is not painted.
+      if (!visible()) { stop("Camera stopped because the panel was hidden."); break; }
+      updateStats();
+      if (!video.videoWidth) { await sleep(30); continue; }
+      const scale = Math.min(1, MAX_SIDE / Math.max(video.videoWidth, video.videoHeight));
+      grab.width = Math.round(video.videoWidth * scale);
+      grab.height = Math.round(video.videoHeight * scale);
+      grab.getContext("2d").drawImage(video, 0, 0, grab.width, grab.height);
+      const frame = await new Promise((done) => grab.toBlob(done, "image/jpeg", 0.8));
+      const started = performance.now();
+      try {
+        const response = await fetch(state.root.dataset.route, {method: "POST", body: frame,
+          headers: {"Content-Type": "image/jpeg"}});
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || `HTTP ${response.status}`);
+        if (!state.running) break;
+        state.result = payload;
+        state.latency = performance.now() - started;
+        state.analysed.push(performance.now());
+        setText(".fer-live-status", "Live");
+        if (performance.now() - state.cardsAt > 250) {
+          state.cardsAt = performance.now();
+          q(".fer-live-cards").innerHTML = cardsHtml(payload.faces);
+        }
+      } catch (error) {
+        setText(".fer-live-status", `Analysis unavailable: ${error.message}`);
+        await sleep(1000);
+      }
+    }
+  }
+
+  function setButtons(running) {
+    q('[data-fer-live="start"]').disabled = running;
+    q('[data-fer-live="stop"]').disabled = !running;
+    q(".idle").style.display = running ? "none" : "";
+  }
+
+  async function start(root) {
+    if (state.running) return;
+    state.root = root;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setText(".fer-live-status", "Camera access needs localhost or HTTPS.");
+      return;
+    }
+    setText(".fer-live-status", "Requesting camera access...");
+    try {
+      state.stream = await navigator.mediaDevices.getUserMedia({audio: false,
+        video: {width: {ideal: 1280}, height: {ideal: 720}, frameRate: {ideal: 30}}});
+    } catch (error) {
+      setText(".fer-live-status", `Camera unavailable: ${error.message}`);
+      return;
+    }
+    const video = q("video");
+    video.srcObject = state.stream;
+    await video.play();
+    Object.assign(state, {running: true, result: null, latency: null, shown: [], analysed: []});
+    setButtons(true);
+    setText(".fer-live-status", "Starting analysis...");
+    countFrames(video);
+    requestAnimationFrame(render);
+    analyse();
+  }
+
+  function stop(message) {
+    if (!state.root) return;
+    state.running = false;
+    if (state.stream) state.stream.getTracks().forEach((track) => track.stop());
+    state.stream = null;
+    q("video").srcObject = null;
+    const canvas = q("canvas");
+    canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
+    state.result = null;
+    setButtons(false);
+    setText(".fer-live-status", message || "Camera off");
+  }
+
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest && event.target.closest("[data-fer-live]");
+    if (!button) return;
+    if (button.dataset.ferLive === "start") start(button.closest(".fer-live"));
+    else stop();
+  });
 })();
 </script>"""
 
@@ -160,6 +413,8 @@ DISCLAIMER = (
     "emotional state and must not be used as the sole basis for decisions about people."
 )
 EMPTY_FACES = "No classified faces yet. Run an analysis to see per-face probabilities."
+WEBCAM_HIGH_FPS = "High frame rate"
+WEBCAM_STANDARD = "Standard"
 
 
 def build_theme():
@@ -220,6 +475,31 @@ def video_stats_html(summary: dict[str, Any]) -> str:
     return f'<div class="fer-stats">{tiles}</div>' if tiles else ""
 
 
+def live_panel_html(class_order: Sequence[str]) -> str:
+    """Static markup of the high-frame-rate webcam panel; the script in ``APP_HEAD`` drives it."""
+    tiles = "".join(
+        f'<div class="fer-stat"><div class="k">{escape(name)}</div><div class="v" data-stat="{key}">-</div></div>'
+        for key, name in (
+            ("display", "Camera FPS"),
+            ("analysis", "Analysis FPS"),
+            ("latency", "Latency"),
+            ("faces", "Faces"),
+        )
+    )
+    return (
+        f'<div class="fer-live" data-route="{escape(LIVE_FRAME_ROUTE.lstrip("/"))}" '
+        f'data-classes="{escape(json.dumps(list(class_order)))}" data-empty="{escape(EMPTY_FACES)}">'
+        '<div class="fer-live-bar">'
+        '<button type="button" class="fer-live-btn primary" data-fer-live="start">Start camera</button>'
+        '<button type="button" class="fer-live-btn" data-fer-live="stop" disabled>Stop</button>'
+        '<span class="fer-live-status">Camera off</span></div>'
+        '<div class="fer-live-stage"><video muted playsinline></video><canvas></canvas>'
+        '<span class="idle">Press Start camera and allow access to begin.</span></div>'
+        f'<div class="fer-stats">{tiles}</div>'
+        f'<div class="fer-live-cards"><div class="fer-empty">{escape(EMPTY_FACES)}</div></div></div>'
+    )
+
+
 def model_card_html(info: AppInfo) -> str:
     chips = "".join(
         f'<span class="fer-chip">{index} · {escape(name)}</span>' for index, name in enumerate(info.class_order)
@@ -249,6 +529,35 @@ def analyze_video(controller: GradioController, video: Any):
     """UI wrapper around ``process_video`` that adds the summary tiles."""
     output, summary = controller.process_video(video)
     return output, video_stats_html(summary), summary
+
+
+def _json_default(value: Any) -> Any:
+    return value.item() if hasattr(value, "item") else str(value)
+
+
+def live_routes(controller: GradioController) -> list[Any]:
+    """FastAPI routes behind the high-frame-rate webcam mode, mounted next to Gradio's own."""
+    from starlette.concurrency import run_in_threadpool
+    from starlette.responses import Response
+    from starlette.routing import Route
+
+    def reply(payload: dict[str, Any], status_code: int = 200) -> Response:
+        body = json.dumps(payload, default=_json_default)
+        return Response(body, status_code=status_code, media_type="application/json")
+
+    async def live_frame(request: Any) -> Response:
+        encoded = await request.body()
+        if not encoded:
+            return reply({"error": "Empty camera frame"}, 400)
+        if len(encoded) > MAX_LIVE_FRAME_BYTES:
+            return reply({"error": "Camera frame is too large"}, 413)
+        try:
+            summary = await run_in_threadpool(controller.process_live_frame, encoded)
+        except ValueError as exc:
+            return reply({"error": str(exc)}, 400)
+        return reply(summary)
+
+    return [Route(LIVE_FRAME_ROUTE, live_frame, methods=["POST"])]
 
 
 def create_app(controller: GradioController, info: AppInfo):
@@ -334,30 +643,53 @@ def create_app(controller: GradioController, info: AppInfo):
                         )
 
                     with gr.Tab("Webcam"):
-                        gr.Markdown(
-                            "**1.** Click the camera panel and allow access  **2.** Press record to start "
-                            "streaming. Each frame is analyzed independently.",
-                            elem_classes="fer-hint",
+                        webcam_mode = gr.Radio(
+                            [WEBCAM_HIGH_FPS, WEBCAM_STANDARD],
+                            value=WEBCAM_HIGH_FPS,
+                            label="Mode",
+                            info="High frame rate keeps the camera preview in the browser and overlays "
+                            "the latest result. Standard sends every analyzed frame back as an image.",
                         )
-                        with gr.Row(equal_height=True):
-                            webcam_input = gr.Image(
-                                type="numpy",
-                                sources=["webcam"],
-                                streaming=True,
-                                label="Camera",
+                        with gr.Column(visible=True) as high_fps_panel:
+                            gr.Markdown(
+                                "**1.** Press **Start camera** and allow access  **2.** Boxes and labels "
+                                "follow the live preview  **3.** Press **Stop** to release the camera.",
+                                elem_classes="fer-hint",
                             )
-                            webcam_output = gr.Image(
-                                type="numpy", streaming=True, label="Live result", interactive=False
+                            gr.HTML(live_panel_html(class_order))
+                        with gr.Column(visible=False) as standard_panel:
+                            gr.Markdown(
+                                "**1.** Click the camera panel and allow access  **2.** Press record to "
+                                "start streaming. Each frame is analyzed independently.",
+                                elem_classes="fer-hint",
                             )
-                        webcam_cards = gr.HTML(empty_cards)
-                        with gr.Accordion("Latest frame (JSON)", open=False):
-                            webcam_json = gr.JSON(label="Latest frame result")
+                            with gr.Row(equal_height=True):
+                                webcam_input = gr.Image(
+                                    type="numpy",
+                                    sources=["webcam"],
+                                    streaming=True,
+                                    label="Camera",
+                                )
+                                webcam_output = gr.Image(
+                                    type="numpy", streaming=True, label="Live result", interactive=False
+                                )
+                            webcam_cards = gr.HTML(empty_cards)
+                            with gr.Accordion("Latest frame (JSON)", open=False):
+                                webcam_json = gr.JSON(label="Latest frame result")
                         webcam_input.stream(
                             on_frame,
                             inputs=webcam_input,
                             outputs=[webcam_output, webcam_cards, webcam_json],
                             time_limit=120,
                             stream_every=0.2,
+                        )
+                        webcam_mode.change(
+                            lambda mode: (
+                                gr.update(visible=mode == WEBCAM_HIGH_FPS),
+                                gr.update(visible=mode != WEBCAM_HIGH_FPS),
+                            ),
+                            inputs=webcam_mode,
+                            outputs=[high_fps_panel, standard_panel],
                         )
         gr.HTML(f'<div class="fer-footer">{escape(DISCLAIMER)}</div>')
     return app
@@ -391,8 +723,22 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def launch_app(app: Any, args: Any, *, prevent_thread_lock: bool = False):
-    """Launch with the required Gradio 6 theme, CSS and English locale in every entry point."""
+def launch_app(
+    app: Any,
+    args: Any,
+    *,
+    prevent_thread_lock: bool = False,
+    controller: GradioController | None = None,
+):
+    """Launch with the required Gradio 6 theme, CSS and English locale in every entry point.
+
+    Passing ``controller`` also serves the high-frame-rate webcam endpoint.
+    """
+    from starlette.middleware import Middleware
+
+    app_kwargs: dict[str, Any] = {"middleware": [Middleware(EnglishLocaleMiddleware)]}
+    if controller is not None:
+        app_kwargs["routes"] = live_routes(controller)
     return app.queue(default_concurrency_limit=1).launch(
         server_name=args.server_name,
         server_port=args.server_port,
@@ -402,6 +748,7 @@ def launch_app(app: Any, args: Any, *, prevent_thread_lock: bool = False):
         theme=build_theme(),
         css=APP_CSS,
         head=APP_HEAD,
+        app_kwargs=app_kwargs,
     )
 
 
@@ -416,7 +763,7 @@ def main(argv: Sequence[str] | None = None):
     )
     app = create_app(controller, info)
     print(json.dumps({"server": f"http://{args.server_name}:{args.server_port}", **info.__dict__}, default=list))
-    launch_app(app, args)
+    launch_app(app, args, controller=controller)
     return app
 
 

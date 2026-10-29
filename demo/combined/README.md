@@ -16,7 +16,18 @@ python -m demo.combined.gradio_app `
 
 Use `--expression-backend yolo` with a classification `.pt` checkpoint, or `--expression-backend cnn` with `--architecture` and the matching PyTorch checkpoint. Image and webcam components exchange RGB arrays with Gradio; the boundary adapter converts them correctly for the BGR backend. Videos are written to unique files under `runs/gradio/` and transcoded with the bundled FFmpeg to H.264/yuv420p MP4 with fast-start metadata. The first input audio stream is retained when present, so the result can be played directly by common browsers.
 
-`launch_app()` is the shared launch entry point. It passes the theme and CSS to `launch()` as required by Gradio 6, including programmatic launches that use `prevent_thread_lock=True`.
+`launch_app()` is the shared launch entry point. It passes the theme and CSS to `launch()` as required by Gradio 6, including programmatic launches that use `prevent_thread_lock=True`. It also pins Gradio's built-in text to English in the served page, so browsers set to another language do not mix languages in the interface.
+
+## Webcam modes
+
+The Webcam tab offers two modes:
+
+- **High frame rate** (default): the browser shows the camera preview at its native frame rate and draws boxes, labels and probability cards on top. Frames are downscaled to at most 640 px, JPEG-encoded and posted one at a time to `POST /fer/live/frame`, which returns detections as JSON without sending an image back. The preview therefore stays smooth while the overlay updates as fast as the backend can analyze frames. The panel shows camera FPS, analysis FPS, round-trip latency and the face count. `launch_app(..., controller=controller)` mounts this endpoint; `main()` does so automatically.
+- **Standard**: Gradio's streaming image component, which sends each analyzed frame back to the browser as an annotated image.
+
+Browsers only allow camera access on `localhost`/`127.0.0.1` or over HTTPS. The camera is released when **Stop** is pressed or the panel is hidden.
+
+RetinaFace prior boxes are cached per frame size in the detector, because generating them in Python dominated per-frame detection time for camera and video input.
 
 ## End-to-end acceptance and demonstration video
 
