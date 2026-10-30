@@ -160,7 +160,7 @@ Export uses opset 17, FP32 and a dynamic batch axis. It validates graph structur
 
 The recorded model is 289,580,302 bytes (about 290 MB). CPU checks have maximum logit error about `4.77e-6` and maximum probability error about `7.75e-7`; real demo-backend CPU and GPU inference have been verified. GPU diagnostic settings and latency limits are documented in the [technical document](FUSION_TECHNICAL_DOCUMENTATION.md#13-gpu-validation-and-integration-boundaries). Provider availability alone does not demonstrate GPU execution.
 
-The contract matches the demo's CNN branch. Fusion still needs to be selected/configured in the frontend; the exporter validates the backend without launching the UI. Four CNNs remain part of inference, even when packaged as a single ONNX file.
+The contract matches the demo's CNN branch. The Gradio frontend supports runtime model switching through `evaluation/model_candidates.json`. Place the complete validated export at `models/fusion/best_model.onnx` to use its configured Fusion entry; the dropdown lists models whose weights are available locally. See the [demo guide](../demo/combined/README.md#switching-expression-models). The exporter validates the backend without launching the UI. Four CNNs remain part of inference, even when packaged as a single ONNX file.
 
 ## Outputs and source files
 

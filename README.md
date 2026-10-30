@@ -153,7 +153,7 @@ Annotated media and structured JSON/JSONL results can be written under `runs/inf
 
 ## Gradio demonstration (M5 P3)
 
-The Gradio interface supports uploaded images, uploaded videos and browser webcam input, including a high-frame-rate webcam mode that keeps the camera preview in the browser and overlays the latest detections. It uses the same detector, classifier and multi-face result mapping as the command-line runner. All launch paths apply the project theme and CSS through Gradio 6's `launch()` API:
+The Gradio interface supports uploaded images, uploaded videos and browser webcam input, including a high-frame-rate webcam mode that keeps the camera preview in the browser and overlays the latest detections. The expression model can be switched at runtime from the models listed in `evaluation/model_candidates.json`. It uses the same detector, classifier and multi-face result mapping as the command-line runner. All launch paths apply the project theme and CSS through Gradio 6's `launch()` API:
 
 ```powershell
 python -m demo.combined.gradio_app `
@@ -177,7 +177,7 @@ On the local audited, filtered FER2013 test split (3,557 images), the final fusi
 - Model weights are not included.
 - The CNN training baseline still contains experiment-machine dataset and GPU settings. Update them before training.
 - P1 provides the evaluation code but no claimed benchmark numbers without the corresponding licensed datasets and trained checkpoints.
-- The six non-Fusion model results are recorded in `evaluation/REFERENCE_MODEL_RESULTS.md`. Fusion scores use the separate filtered FER2013 protocol described above and should not be directly ranked against results from different datasets or splits.
+- The CNN, DANN, YOLO and Fusion results are recorded in `evaluation/REFERENCE_MODEL_RESULTS.md`. Fusion scores use the separate filtered FER2013 held-out test protocol described above and should not be directly ranked against results from different datasets or splits.
 - The checked cross-dataset and GPU runs are supplementary M5 benchmarks. They do not choose a single deployment model: every configured ONNX or YOLO artifact remains deployable through the common backend.
 - Expression predictions describe visible facial appearance and must not be treated as a reliable measurement of a person's internal emotional state.
 

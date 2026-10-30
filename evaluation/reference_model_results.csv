@@ -1,9 +1,10 @@
 candidate_name,model_family,evaluation_dataset_or_domain,accuracy,macro_f1,macro_recall,top5_accuracy,notes
-cnn-rafdb-85,CNN,RAF-DB,0.850,0.770,0.762,,
-cnn-65-8,CNN,AffectNet,0.660,0.660,0.660,,
-cnn-finetune-96,CNN fine-tune,Emotion-Domestic,0.962,0.921,0.922,,
-cnn-dann,DANN,AffectNet source domain,0.651,0.649,0.651,,source/target harmonic validation accuracy 0.776; domain accuracy 0.635
-cnn-dann,DANN,Emotion-Domestic target domain,0.960,0.912,0.905,,source/target harmonic validation accuracy 0.776; domain accuracy 0.635
+cnn-65-8,CNN EfficientNetV2-S,AffectNet,0.6586,0.6572,0.6586,,
+cnn-affectnet-convnext,CNN ConvNeXt-Tiny,AffectNet,0.6603,0.6597,0.6603,,component expert used by the four-CNN Fusion model
+cnn-rafdb-85,CNN MobileNetV3-Large,RAF-DB,0.8501,0.7705,0.7629,,
+cnn-finetune-96,CNN fine-tune EfficientNetV2-S,Emotion-Domestic,0.9618,0.9212,0.9227,,
+cnn-dann,DANN EfficientNetV2-S,AffectNet source domain,0.6509,0.6490,0.6509,,source/target harmonic validation accuracy 0.7756; domain accuracy 0.635
+cnn-dann,DANN EfficientNetV2-S,Emotion-Domestic target domain,0.9596,0.9115,0.9054,,source/target harmonic validation accuracy 0.7756; domain accuracy 0.635
 yolo-rafdb,YOLO,RAF-DB,0.881,,,0.995,
 yolo-affectnet-enhanced,YOLO,AffectNet,0.634,,,0.982,
-fusion,Fusion,pending,,,,,result pending
+fusion,Four-CNN probability fusion,Filtered FER2013 held-out test,0.5904,0.5211,0.5755,,3557 test samples; best epoch 44; early stopping epoch 56

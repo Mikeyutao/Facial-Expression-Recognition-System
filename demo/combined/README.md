@@ -18,6 +18,12 @@ Use `--expression-backend yolo` with a classification `.pt` checkpoint, or `--ex
 
 `launch_app()` is the shared launch entry point. It passes the theme and CSS to `launch()` as required by Gradio 6, including programmatic launches that use `prevent_thread_lock=True`. It also pins Gradio's built-in text to English in the served page, so browsers set to another language do not mix languages in the interface.
 
+## Switching expression models
+
+The sidebar's **Expression model** dropdown switches the classifier used by the Image, Video and Webcam tabs while the app runs. Its entries come from `evaluation/model_candidates.json` (override with `--model-manifest`, or pass an empty value to disable switching); entries whose weights are not present locally are left out. The model given by `--expression-backend`/`--expression-weights` is selected at startup and added to the list if the manifest does not contain it.
+
+Only the expression classifier changes: the RetinaFace detector stays loaded. Each model loads on first selection (well under two seconds per model on the reference GPU machine) and stays in memory, so switching back is instant. If a model fails to load, a warning is shown and the previous model stays active. The model card shows the active model, backend and weights file.
+
 ## Webcam modes
 
 The Webcam tab offers two modes:

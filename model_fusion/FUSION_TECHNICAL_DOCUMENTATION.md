@@ -510,7 +510,7 @@ Supplementary checks of the reported ONNX establish actual CUDA inference throug
 
 With TF32 disabled and HEURISTIC convolution search, warmed-up single-image GPU inference is about 148 ms, compared with about 377 ms on CPU. A separate check using demo-default GPU settings measures about 79 ms per image. These configurations differ and are not one benchmark series. Measurements exclude detection, alignment, video decoding and UI overhead; they do not establish end-to-end video throughput or performance on other hardware/batches/power settings. Export reports and supplementary GPU checks are separate evidence sources; provider status must be read from the relevant report.
 
-The exported graph is compatible with the CNN backend. The Fusion frontend menu still requires configuration. Integration uses `model_type=CNN`, `cnn_image_size=224`, canonical labels and the complete ONNX path; the frontend does not construct 28-dimensional features or load four separate expert ONNX files.
+The exported graph is compatible with the CNN backend. The Gradio frontend loads selectable models from `evaluation/model_candidates.json`, including the Fusion entry at `models/fusion/best_model.onnx` when that file is available locally. The runtime dropdown switches classifiers while retaining the shared RetinaFace detector; see the [demo guide](../demo/combined/README.md#switching-expression-models). The image/logit contract uses `model_type=CNN`, `cnn_image_size=224`, canonical labels and the complete ONNX graph. The frontend does not construct 28-dimensional features or load four separate expert ONNX files.
 
 ## 14. Running and inspecting the experiment
 
