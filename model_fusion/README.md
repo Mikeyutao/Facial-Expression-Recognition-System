@@ -1,14 +1,14 @@
 # 四个 CNN 的表情识别融合
 
-本目录只维护当前四 CNN 原生 PyTorch 训练与完整 ONNX 导出流程，不再维护旧六模型/YOLO/ViT 融合入口。
+本目录维护四 CNN 原生 PyTorch 训练与完整 ONNX 导出流程。
 
 最终模型固定为**类别平衡 MLP stacking**。等权平均、加权平均、LR、非平衡 MLP 保留为实验对照，不再自动替换最终模型。
 
-完整原理、基模型与数据溯源、训练技巧、十三组对照和结果分析见 [模型Fusion技术文档](<E:/Grade4/Final_design/codes/model_fusion/模型Fusion技术文档.md>)；视频介绍可使用 [约90秒英文讲稿](<E:/Grade4/Final_design/codes/model_fusion/Model_Fusion_90s_Speech_EN.md>)。文档及图表依据现有实验整理，不会重新训练模型。
+完整原理、基模型与数据溯源、训练技巧、十三组对照和结果分析见 [模型Fusion技术文档](模型Fusion技术文档.md)；视频介绍可使用 [约90秒英文讲稿](Model_Fusion_90s_Speech_EN.md)。
 
 ## 直接运行
 
-在项目根目录 E:\Grade4\Final_design\codes 的 PowerShell 中执行：
+在项目根目录的 PowerShell 中执行：
 
 ~~~powershell
 # 正式训练：审计 → 缓存四模型预测 → 融合训练/验证 → 测试 → 完整ONNX导出
@@ -22,8 +22,7 @@
 ~~~
 
 默认使用 conda 的 yolo Python，推理批次为 8；每次训练新建北京时间时间戳目录。
-当前数据：E:\NUS\semester1\课程\Pattern Recognition Systems\project\datasets（数据集）\FER2013\images_by_split。
-基模型权重仍只读外部 Facial-reco 目录，不会修改或删除源数据和源权重。
+数据集和基模型目录由 `cnn4_config.json` 中的 `dataset_root`、`dataset` 与 `weights_root` 配置。训练流程以只读方式加载源数据和基模型权重。
 
 ## 当前模型与流程
 
@@ -36,7 +35,7 @@
 
 训练集拟合；验证 Macro-F1 决定 MLP 最佳轮次；测试集报告最终融合模型及四个基模型基线。
 平衡通过训练损失的逆类别频次权重实现，不改变验证/测试集分布。
-详细数据审计、恢复命令、历史指标见 [CNN4运行方案.md](CNN4运行方案.md)。
+详细数据审计、恢复命令和实验指标见 [CNN4运行方案.md](CNN4运行方案.md)。
 
 ## ONNX 与 demo 的约定
 
@@ -57,9 +56,7 @@ ONNX使用opset 17，适配当前 demo/combined/backend/expression_recognition.p
 本实验 latest_export.json 指向最近一次验证成功的模型。重复导出不会覆盖旧文件。
 
 当前正式实验已完成导出：约290MB，CPU及真实demo后端数值校验通过。
-2026-10-27初次导出时，ORT因cuDNN DLL加载问题仅验证了CPU；2026-10-28完整激活conda yolo后，同一ONNX已通过真实demo后端的GPU推理验证。
-历史export_report.json保留初次CPU-only记录，没有回写为GPU通过；详细诊断边界见技术文档第13节。运行GPU推理前应执行conda activate yolo，使环境运行库路径生效。
-本次文档整理未安装依赖或改动conda/系统CUDA，也没有集成demo。
+`export_report.json` 记录 CPU 数值验证；同一 ONNX 也已通过真实 demo 后端的 GPU 推理验证。两项验证的环境与边界见技术文档第13节。运行 GPU 推理前应激活包含 CUDA 运行库的环境。
 
 ## 文件说明
 
@@ -75,6 +72,3 @@ ONNX使用opset 17，适配当前 demo/combined/backend/expression_recognition.p
 | requirements_cnn4.txt | 环境依赖 |
 
 实现细节见 [模型融合开发指南.md](模型融合开发指南.md)。
-
-旧六模型代码已从活动目录移除；历史训练产物、日志和缓存均保留。
-清理前源码及文档备份位于 runs/maintenance/20261027_145512_148208/source_before_cleanup.zip。

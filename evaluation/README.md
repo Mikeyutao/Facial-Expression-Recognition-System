@@ -58,9 +58,15 @@ Run the same command against another split or dataset to perform a cross-dataset
 
 ## Project model results (P3)
 
-`REFERENCE_MODEL_RESULTS.md` records the six non-Fusion CNN, DANN and YOLO
-results and reserves a seventh row for Fusion. The common-split results below
-are supplementary measurements and are kept separate from this reference table.
+`REFERENCE_MODEL_RESULTS.md` records the CNN, DANN, YOLO and Fusion results.
+The Fusion row reports its filtered FER2013 held-out test result. The common-split
+results below are supplementary measurements and remain separate from this
+reference table.
+
+The reference table also records both AffectNet CNN checkpoints. The local
+seven-candidate manifests include the EfficientNetV2-S export and the complete
+Fusion export; they do not add the standalone ConvNeXt-Tiny checkpoint until its
+local artifact path is available.
 
 ## Supplementary cross-dataset benchmark
 

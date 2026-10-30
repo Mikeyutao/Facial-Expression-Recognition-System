@@ -1,6 +1,8 @@
 # Supplementary multi-model benchmark protocol
 
-Every exported expression model remains part of the system. The project accuracies for the six non-Fusion models are consolidated in `REFERENCE_MODEL_RESULTS.md`. The Fusion row remains pending.
+Every exported expression model remains part of the system. The project results,
+including the filtered FER2013 evaluation of Fusion, are consolidated in
+`REFERENCE_MODEL_RESULTS.md`.
 
 `evaluation.model_comparison` is retained for an additional like-for-like benchmark on common local splits. Its metric leader is calculated by:
 

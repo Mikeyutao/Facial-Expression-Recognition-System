@@ -1,13 +1,12 @@
 # CNN4 融合运行方案
 
-更新日期：2026-10-27。当前唯一正式方案为四个冻结 CNN + 类别平衡 MLP，训练后可导出完整 ONNX。
-历史实验不重写；新的训练和导出各有独立时间戳目录。
+当前方案为四个冻结 CNN + 类别平衡 MLP，训练后可导出完整 ONNX。训练和导出使用独立时间戳目录，避免覆盖实验产物。
 
-2026-10-29补充：完整实现说明与结果分析见 [模型Fusion技术文档](<E:/Grade4/Final_design/codes/model_fusion/模型Fusion技术文档.md>)，英文视频介绍见 [约90秒讲稿](<E:/Grade4/Final_design/codes/model_fusion/Model_Fusion_90s_Speech_EN.md>)；下文GPU状态已补充后续验证结果。
+完整实现说明与结果分析见 [模型Fusion技术文档](模型Fusion技术文档.md)，英文视频介绍见 [约90秒讲稿](Model_Fusion_90s_Speech_EN.md)。
 
 ## 1. 直接运行
 
-在项目根目录 E:\Grade4\Final_design\codes 执行：
+在项目根目录执行：
 
 ~~~powershell
 # 路径检查、四模型加载和batch=2推理检查
@@ -23,7 +22,7 @@
 .\model_fusion\run_cnn4.ps1 -Smoke -Device cuda
 ~~~
 
-实际解释器：C:\Users\hp\.conda\envs\yolo\python.exe。CUDA不可用时显式请求cuda会报错，而非静默转CPU。
+运行前应激活包含项目依赖的 Python 环境。CUDA不可用时显式请求 `cuda` 会报错，而非静默转 CPU。
 不指定Device时自动选择可用设备。数据扫描/哈希主要使用CPU和磁盘，CNN提取及MLP训练使用所选设备，LR/权重优化使用CPU。
 ONNX追踪导出固定在CPU进行，CPU验证始终执行；请求cuda时另外验证ORT的真实CUDA激活与数值一致性。
 
@@ -31,16 +30,16 @@ ONNX追踪导出固定在CPU进行，CPU验证始终执行；请求cuda时另外
 若脚本执行策略阻止ps1，可以直接运行：
 
 ~~~powershell
-& "C:\Users\hp\.conda\envs\yolo\python.exe" -u .\model_fusion\run_cnn4.py --device cuda
+python -u .\model_fusion\run_cnn4.py --device cuda
 ~~~
 
 ## 2. 数据路径与用途
 
 配置 cnn4_config.json 中：
 
-- dataset_root：E:/NUS/semester1/课程/Pattern Recognition Systems/project/datasets（数据集）
+- dataset_root：数据集根目录
 - dataset：FER2013/images_by_split
-- weights_root：E:/NUS/semester1/课程/Pattern Recognition Systems/project/Facial-reco
+- weights_root：基模型权重根目录
 
 | FER2013划分 | 原始数量 | 用途 |
 |---|---:|---|
@@ -121,7 +120,6 @@ model_fusion/runs/cnn4/
 ~~~
 
 时间戳为北京时间UTC+8，包含微秒并有冲突保护。每次完整训练新建目录；重复导出也新建子目录。
-原MMAFEDB平铺产物、旧smoke实验、runs/meta和旧预测缓存均保留，不迁移、不覆盖。
 相同模型/样本/预处理的预测可复用，切换数据或权重后签名不匹配时不会混用。
 
 ~~~powershell
@@ -160,20 +158,18 @@ Smoke或非平衡/非MLP最终头会拒绝正式导出，导出不会暗中重�
 与PyTorch及顺序融合输出的数值比较，以及实际demo后端predict_expression的BGR预处理/标签/概率检查。
 请求CUDA时额外检查实际providers和数值；CUDA不可激活将明确记录unavailable，不能把CPU回退描述为GPU成功。
 CUDA数值不一致会使导出失败。只有验证成功才发布best_model.onnx及latest_export.json；
-失败产物标为pending，报告保留failed，不覆盖之前成功的导出。
+失败产物标为 `pending`，报告保留 `failed`，不覆盖已验证的导出。
 
-## 7. 历史结果与边界
+## 7. 验证结果与边界
 
 本次完整导出：本实验 exports/20261027_150249_340431_balanced_mlp/best_model.onnx，289,580,302字节（约290MB）。
 CPU随机/真实人脸对照最大logits误差约4.77e-6，最大概率误差约7.75e-7；实际demo后端验证通过。
-2026-10-27初次导出时，ORT 1.22.0因cuDNN DLL加载问题仅激活CPUExecutionProvider，历史导出报告仍保留该状态。
-2026-10-28完整激活conda yolo后，同一ONNX已通过真实demo后端的GPU推理；进一步算子分析也确认卷积在CUDA执行。
-因此当前是CPU与GPU均有实际推理验证，但不能将后续临时诊断误称为初次导出报告的内容。GPU运行前应执行conda activate yolo；仅直接调用环境python.exe不保证DLL路径完整。
-详细设置、延迟测量限制与历史状态区别见技术文档第13节。本次文档整理不安装依赖、不改动conda/系统CUDA。
+`export_report.json` 记录 ORT 1.22.0 使用 `CPUExecutionProvider` 完成数值验证。同一 ONNX 也已通过真实 demo 后端的 GPU 推理，进一步算子分析确认卷积在 CUDA 执行。
+CPU 与 GPU 均已完成实际推理验证。GPU运行前应激活包含 CUDA 运行库的环境；仅直接调用环境 `python.exe` 不保证 DLL 路径完整。详细设置和延迟测量限制见技术文档第13节。
 
 20261027_123757_446601_FER2013：验证胜出平衡MLP，测试Accuracy=59.04%、Macro-F1=52.11%、Macro-Recall=57.55%。
 这个模型是本次正式导出的来源，没有重新挑测试集上的最优候选。
 
-旧MMAFEDB完整实验的指标与报告仍原位保留；不同数据集分数不宜直接排名。
+MMAFEDB 实验与 FER2013 使用不同的数据范围，分数不宜直接排名。
 源域85%/96%不代表跨域同等精度。平衡MLP可能提高少数类指标而牺牲总体Accuracy，不能保证对未知数据集泛化。
 更多接口与维护约束见[模型融合开发指南.md](模型融合开发指南.md)。

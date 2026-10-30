@@ -1,7 +1,7 @@
 # 四 CNN 模型融合技术文档：冻结基模型、类别平衡 MLP 与 ONNX 部署
 
 编写日期：2026-10-29（北京时间）  
-适用代码：E:\Grade4\Final_design\codes\model_fusion  
+适用代码：`model_fusion/`
 主实验：20261027_123757_446601_FER2013
 
 ## 摘要
@@ -14,8 +14,8 @@
 
 本文区分三类证据：
 
-- **可直接复核的实现与主实验结果**：来自当前源代码、配置、数据审计、验证/测试报告和训练历史。
-- **补充诊断结果**：来自 2026-10-28 的 GPU 会话验证，以及前期源域抽样、降采样对照；不是主实验的新增全量评测。
+- **可直接复核的实现与主实验结果**：来自源代码、配置、数据审计、验证/测试报告和训练记录。
+- **补充诊断结果**：包括 GPU 会话验证、源域抽样和降采样对照；不作为主实验的新增全量评测。
 - **解释与未来建议**：明确标为推断或待验证方案，不冒充已完成的优化或消融实验。
 
 ## 1. 任务、动机与融合思路
@@ -57,15 +57,15 @@
 权重来自用户已有的本地模型库，不是从公开模型仓库临时下载：
 
 ~~~text
-E:\NUS\semester1\课程\Pattern Recognition Systems\project\Facial-reco
+`cnn4_config.json` 中配置的 `weights_root`
 ~~~
 
 | 模型 ID | timm 骨干名称 | 已记录的训练来源 | 实际权重文件 |
 |---|---|---|---|
-| affectnet66 | convnext_tiny | AffectNet 独立训练 | [原始 .pth](<E:/NUS/semester1/课程/Pattern Recognition Systems/project/Facial-reco/Efficientnet_train/runs/20260311-175736(66)/models/best_model.pth>) |
-| finetune96 | tf_efficientnetv2_s | AffectNet → Domestic 微调 | [原始 .pth](<E:/NUS/semester1/课程/Pattern Recognition Systems/project/Facial-reco/Efficientnet_train/runs/20260313-173452_ft_domestic_96/models/best_model.pth>) |
-| dann | tf_efficientnetv2_s | AffectNet + Domestic 域对抗 | [原始 .pth](<E:/NUS/semester1/课程/Pattern Recognition Systems/project/Facial-reco/Efficientnet_train/runs/20260415-184053_domain_adaption/models/best_model.pth>) |
-| raf85 | mobilenetv3_large_100 | RAF-DB 训练 | [原始 .pth](<E:/NUS/semester1/课程/Pattern Recognition Systems/project/Facial-reco/Efficientnet_train/runs/20260112-152619_85%/models/best_model.pth>) |
+| affectnet66 | convnext_tiny | AffectNet 独立训练 | `Efficientnet_train/runs/20260311-175736(66)/models/best_model.pth` |
+| finetune96 | tf_efficientnetv2_s | AffectNet → Domestic 微调 | `Efficientnet_train/runs/20260313-173452_ft_domestic_96/models/best_model.pth` |
+| dann | tf_efficientnetv2_s | AffectNet + Domestic 域对抗 | `Efficientnet_train/runs/20260415-184053_domain_adaption/models/best_model.pth` |
+| raf85 | mobilenetv3_large_100 | RAF-DB 训练 | `Efficientnet_train/runs/20260112-152619_85%/models/best_model.pth` |
 
 加载规则：
 
@@ -76,7 +76,7 @@ E:\NUS\semester1\课程\Pattern Recognition Systems\project\Facial-reco
 5. DANN 仅保留 backbone.* 分类网络参数，移除域判别器分支。
 6. 基模型权重 SHA-256 与保存元数据一致才允许部署导出或 .pth 推理。
 
-原始训练状态与本次融合状态必须区分：当前模块只读这些最佳权重，并没有重新训练四个 CNN。66、96、85 等名称是历史源域实验的标识，不是 FER2013 测试准确率，也不是本次重新证明的独立测试结果。
+融合模块以只读方式加载这些最佳权重，不重新训练四个 CNN。66、96、85 等名称标识对应的源域实验，不代表 FER2013 测试准确率，也不构成独立测试结果。
 
 ### 2.2 AffectNet 与本地 AffectNet_2026
 
@@ -100,7 +100,7 @@ AffectNet_2026 是本地数据组织名称，不应据此声称它是官方新�
 
 已检查的代码库说明未提供足以核实的原发布者、下载链接、标注流程及授权元数据。因此本文只将其称为“本地 Emotion-Domestic 数据”，不推断它必然代表某个国家、族群或特定采集条件。
 
-这个历史 test 已参与微调过程中的验证/选型，不能仅凭目录名再视为未参与选型的独立测试证据。当前本地包的目录组织与历史日志命名也存在差异，后续需要补齐转换与划分记录。
+该 test split 已参与微调过程中的验证/选型，不能仅凭目录名视为独立测试证据。数据包的目录组织与训练日志命名存在差异，需要结合转换与划分记录解释。
 
 ### 2.4 RAF-DB 与本地 train_new
 
@@ -134,7 +134,7 @@ loss = source_classification_loss
 当前训练根路径为：
 
 ~~~text
-E:\NUS\semester1\课程\Pattern Recognition Systems\project\datasets（数据集）\FER2013\images_by_split
+`dataset_root/FER2013/images_by_split`
 ~~~
 
 FER2013 来自 2013 年表情识别挑战；本地包已转换为 train/val/test 的分类文件夹。[原始挑战报告](https://arxiv.org/abs/1307.0414)，[挑战数据入口](https://www.kaggle.com/c/challenges-in-representation-learning-facial-expression-recognition-challenge/data)
@@ -166,15 +166,15 @@ FER2013 来自 2013 年表情识别挑战；本地包已转换为 train/val/test
 
 Happy 与 Disgust 的训练数量相差约 20.09 倍。这里的类别失衡是采用 class-balanced loss 的直接动机之一。
 
-### 2.8 历史融合数据：MMAFEDB
+### 2.8 MMAFEDB 数据
 
 最早完整融合实验读取同一数据根目录下的 MMAFEDB，而非当前 FER2013。公开可查的发布入口为 [MMA Facial Expression / Kaggle](https://www.kaggle.com/datasets/mahmoudima/mma-facial-expression)。本地目录没有保留足够的下载版本、转换脚本与发布页元数据，因此不能仅凭名称保证本地包逐文件对应某个公开版本，也不据此断言其全部原始图像来自哪些其它数据集。
 
-历史扫描数量为 train=92,968、val=17,356、test=17,356；清洗后为 66,699、14,583、14,879。它只用于本文的历史结果对照，当前默认训练入口已切换 FER2013。MMAFEDB 与 FER2013 之间也不能未经核验就假设逐图完全独立，不能把两个包拼起来后直接随机划分来证明跨数据集泛化。
+扫描数量为 train=92,968、val=17,356、test=17,356；清洗后为 66,699、14,583、14,879。该数据用于补充结果对照，默认训练入口使用 FER2013。MMAFEDB 与 FER2013 之间不能未经核验就假设逐图完全独立，也不能把两个数据包拼接后随机划分来证明跨数据集泛化。
 
 ## 3. 数据审计与防泄漏设计
 
-相关实现：[cnn4_data.py](<E:/Grade4/Final_design/codes/model_fusion/cnn4_data.py>)；主证据：[data_audit.json](<E:/Grade4/Final_design/codes/model_fusion/runs/cnn4/20261027_123757_446601_FER2013/data_audit.json>)。
+相关实现：[cnn4_data.py](cnn4_data.py)；主证据：`runs/cnn4/<run>/data_audit.json`。
 
 ### 3.1 三类重复标识
 
@@ -206,7 +206,7 @@ Smoke 默认每类每划分抽八张，用于检查路径、模型和代码能�
 
 ## 4. 统一预处理与冻结基模型
 
-相关实现：[cnn4_runtime.py](<E:/Grade4/Final_design/codes/model_fusion/cnn4_runtime.py>)。
+相关实现：[cnn4_runtime.py](cnn4_runtime.py)。
 
 统一预处理：
 
@@ -284,7 +284,7 @@ affectnet66 → finetune96 → dann → raf85
 
 ## 6. 对照方法与为什么选择 MLP
 
-相关实现：[run_cnn4.py](<E:/Grade4/Final_design/codes/model_fusion/run_cnn4.py>)。四个单模型另作基线，不算入十三个融合候选。
+相关实现：[run_cnn4.py](run_cnn4.py)。四个单模型另作基线，不算入十三个融合候选。
 
 | 方法 | 配置数量 | 实现与作用 |
 |---|---:|---|
@@ -312,7 +312,7 @@ MLP 可学习多个模型、多个类别概率之间的非线性组合关系。�
 
 使用验证数据比较简单平均、线性模型与小型非线性模型，能够检验复杂度是否换来实际收益；但本次没有对 MLP 隐藏维度、学习率、Dropout 等做系统网格搜索，不能称其为全局最优结构。
 
-### 6.4 历史自动选型与当前固定方案
+### 6.4 融合方法选择
 
 主实验 20261027_123757_446601_FER2013 运行时，策略为：验证 Macro-F1 优先，并列时 Accuracy。该实验中自然胜出的是平衡 MLP。
 
@@ -321,7 +321,7 @@ MLP 可学习多个模型、多个类别概率之间的非线性组合关系。�
 - selected：指定的最终平衡 MLP。
 - comparison_best：所有候选中验证指标最好的对照。
 
-两者未来可能不同。best_fusion.pth 现在指正式最终模型，不保证它在每次新实验中都击败全部对照。历史报告未被改写成新的固定选型语义。
+两者可能产生不同结果。`best_fusion.pth` 指向正式融合模型，不保证它在每次新实验中都击败全部对照。各实验报告保持各自的选型定义。
 
 这种 holdout stacking 的前提是元训练样本没有参与基模型拟合。若未来将 CNN 在 FER2013 上微调，必须改用独立元训练子集或 OOF 预测，避免用基模型对自己训练图的拟合输出训练元模型。[Stacking 的预拟合风险说明](https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.StackingClassifier.html)
 
@@ -398,7 +398,7 @@ CNN 图像推理批次为 8，与 MLP 的元特征批次 256 是两个不同参�
 
 训练损失是训练态、含 Dropout 的逐批目标；平衡与自然版本的损失权重不同，不能只比较两条 loss 的绝对大小来判断谁更好。
 
-![融合训练的验证曲线](E:/Grade4/Final_design/codes/model_fusion/docs/fusion_validation_curves.png)
+![融合训练的验证曲线](docs/fusion_validation_curves.png)
 
 图中仅包含验证指标，点标记按 Macro-F1 保存的轮次。纵轴是局部范围，便于观察收敛；平衡与自然 MLP 的最佳 Macro-F1 差距仍只有约 0.47 个百分点。
 
@@ -418,16 +418,16 @@ CNN 图像推理批次为 8，与 MLP 的元特征批次 256 是两个不同参�
 | 验证 Macro-F1 早停 | 关注类别覆盖，避免仅追总体正确率 | 不用测试分数早停 |
 | 固定种子 | 提高实验可重复性 | 不保证不同 GPU/库版本逐位一致 |
 | 原子写入与签名检查 | 避免半文件、过期模型和顺序混用 | 仍非完整数据血缘证明 |
-| 时间戳实验、快照、日志 | 多次训练不覆盖，便于追踪 | 保留历史而非覆盖成新结论 |
+| 时间戳实验、快照、日志 | 多次训练不覆盖，便于追踪 | 保留各次实验记录与结论 |
 
 ### 8.2 计算与工程优化
 
 - 6GB RTX 3060 Laptop 上一次只加载一个基模型提取特征。
-- 当前默认 CNN batch=8；此前 batch=32 出现原生进程退出，但未定位原因，不能直接写成已证实的 OOM。
+- 当前默认 CNN batch=8；batch=32 曾出现原生进程退出，但未定位原因，不能直接写成已证实的 OOM。
 - CUDA DataLoader 使用 pin_memory，张量复制请求 non_blocking；实际吞吐仍受磁盘和解码影响。
 - Windows 默认 DataLoader workers=0，避免不必要的多进程启动问题；哈希另用四线程池。
 - 设置 torch_threads=4，避免小型元学习任务过度占用 CPU 线程。
-- 文件/像素哈希保存在 SQLite，未变化文件可复用，旧哈希库通过只读连接导入。
+- 文件/像素哈希保存在 SQLite，未变化文件可复用，已有哈希库通过只读连接导入。
 - 每次实验保留本次使用的预测副本，另有按签名区分的共享缓存。
 - LR 导出的 .pth 使用真实张量系数，并执行数值等价检查，不是把 pickle 改后缀。
 - 测试报告的评估签名可识别同一个冻结模型与同一测试特征，避免无意义重复评估。
@@ -438,7 +438,7 @@ CNN 图像推理批次为 8，与 MLP 的元特征批次 256 是两个不同参�
 
 这些技巧的收益已被封装在读入的 .pth 中。本次 MLP 没有重新执行它们，也没有重新验证每个技巧的独立收益。不同基模型的具体设置应以各自原训练日志为准，不应把“某个模型用过 EMA”写成“四个模型及融合头全部使用 EMA”。
 
-需要留意的历史策略是：AffectNet66 原代码同时使用逆频率加权采样和逆频率损失权重，存在少数类被重复补偿的可能。当前融合头只用一层损失加权；双重补偿是否造成源模型的跨域偏置，需要后续单独消融，本文不据此认定全部跌幅的原因。
+AffectNet66 同时使用逆频率加权采样和逆频率损失权重，存在少数类被重复补偿的可能。融合头只使用一层损失加权；双重补偿是否造成源模型的跨域偏置，需要单独消融验证，本文不据此认定全部跌幅的原因。
 
 ## 9. 指标与验证比较
 
@@ -477,7 +477,7 @@ CNN 图像推理批次为 8，与 MLP 的元特征批次 256 是两个不同参�
 
 ## 10. 测试结果与训练结果分析
 
-主证据：[test_report.json](<E:/Grade4/Final_design/codes/model_fusion/runs/cnn4/20261027_123757_446601_FER2013/test_report.json>)。
+主证据：`runs/cnn4/<run>/test_report.json`。
 
 ### 10.1 同一测试划分上的总体表现
 
@@ -491,7 +491,7 @@ CNN 图像推理批次为 8，与 MLP 的元特征批次 256 是两个不同参�
 | raf85 | 40.99 | 37.06 | 39.67 | 1.7407 |
 | 平衡 MLP 融合 | 59.04 | 52.11 | 57.55 | 1.1061 |
 
-![单模型与融合模型测试比较](E:/Grade4/Final_design/codes/model_fusion/docs/fusion_test_comparison.png)
+![单模型与融合模型测试比较](docs/fusion_test_comparison.png)
 
 相对最强单模型 DANN：
 
@@ -500,7 +500,7 @@ CNN 图像推理批次为 8，与 MLP 的元特征批次 256 是两个不同参�
 - Macro-Recall：51.49% → 57.55%，提高 6.05 个百分点。
 - 预测正确数：1,889 → 2,100，净增加 211 张。
 
-以上是同一过滤后测试集内的对照，不是与历史源域 66%/85%/96% 直接比较。NLL 降低也不能等同于已执行概率校准。
+以上是同一过滤后测试集内的对照，不与源域 66%/85%/96% 直接比较。NLL 降低也不能等同于已执行概率校准。
 
 ### 10.2 最终模型各类别表现
 
@@ -521,7 +521,7 @@ CNN 图像推理批次为 8，与 MLP 的元特征批次 256 是两个不同参�
 3. Disgust 虽召回 60%，但 precision 只有 14.35%。55 张真实 Disgust 中正确 33 张，而模型总共预测 Disgust 230 张，存在 197 个假阳性。
 4. 类别平衡确实强调少数类，但不能自动解决类间不可分性和误报问题。
 
-![最终平衡MLP的混淆矩阵](E:/Grade4/Final_design/codes/model_fusion/runs/cnn4/20261027_123757_446601_FER2013/test_confusion.png)
+![最终平衡MLP的混淆矩阵](runs/cnn4/<run>/test_confusion.png)
 
 ### 10.3 是否明显过拟合
 
@@ -539,7 +539,7 @@ CNN 图像推理批次为 8，与 MLP 的元特征批次 256 是两个不同参�
 
 ### 10.4 模型是否真正互补
 
-从同一测试缓存计算（补充诊断数值保存在 [fusion_document_diagnostics.json](<E:/Grade4/Final_design/codes/model_fusion/docs/fusion_document_diagnostics.json>)，未重新训练或选型）：
+从同一测试缓存计算（补充诊断数值保存在 [fusion_document_diagnostics.json](docs/fusion_document_diagnostics.json)，未重新训练或选型）：
 
 - Fine-tune 与 DANN 的 top-1 一致率约 74.11%。
 - 两者正确/错误指示量的 Pearson 相关系数约 0.693，表明错误相关性较强。
@@ -564,7 +564,7 @@ AffectNet66 在本次测试中把 1,549 张判为 Fear、785 张判为 Disgust�
 
 前期还做过每类 16 张、共 112 张 AffectNet 源域验证图的同图对照：原图约 66.07%，在内存中降到 48×48、转灰度并放大后仍约 66.07%。该小样本结果不证明低分辨率无影响，但不支持把全部跌幅仅归因于“输入从 48 放大到 224”。合成降采样也不能完整模拟 FER2013 的天然低清、压缩及裁剪差异。
 
-### 10.6 历史 MMAFEDB 结果如何看
+### 10.6 MMAFEDB 结果
 
 旧 MMAFEDB 实验保留在原目录，测试 14,879 张，平衡 MLP 的 Accuracy=50.41%、Macro-F1=43.66%、Macro-Recall=47.35%。
 
@@ -595,7 +595,7 @@ AffectNet66 在本次测试中把 1,549 张判为 Fear、785 张判为 Disgust�
 
 签名覆盖模型元数据/权重 SHA-256、有序样本清单与 PREPROCESS_VERSION。图片路径、标签、来源键、哈希、大小及修改时间等随清单参与校验。
 
-提取前检查原文件大小和修改时间；读取缓存时检查签名、[N,7] 形状和有限值；组合特征再校验 [N,28]、非负值、每块概率和及七类覆盖。模型顺序改变、权重改变或清单改变时，不能继续混用旧缓存。
+提取前检查原文件大小和修改时间；读取缓存时检查签名、[N,7] 形状和有限值；组合特征再校验 [N,28]、非负值、每块概率和及七类覆盖。模型顺序、权重或清单改变时，不兼容的缓存不能继续使用。
 
 未变化文件的哈希优先从 SQLite 复用，但这不是抵抗人为保留大小/时间戳修改的安全承诺。未知身份和跨裁剪重复也不因此被完全解决。
 
@@ -605,7 +605,7 @@ AffectNet66 在本次测试中把 1,549 张判为 Fear、785 张判为 Disgust�
 
 - 原始与有效配置、训练配置、依赖版本和 GPU 信息。
 - 模型路径/哈希、数据审计、排除清单及三份 manifest。
-- 每次调用日志、运行状态、逐轮历史和全部候选。
+- 每次调用日志、运行状态、逐轮指标和全部候选。
 - 最终 .pth、验证/测试报告、混淆矩阵及版本化 ONNX 导出。
 
 同一模型与数据可复用共享预测，但在本次实验中保留副本。对已训练实验再次 train 会新建实验、复用输入后拟合，不覆盖旧权重和报告。
@@ -616,7 +616,7 @@ JSON、缓存复制等使用临时文件加替换；异常和 KeyboardInterrupt 
 
 ## 12. ONNX 导出与 demo 推理接口
 
-相关实现：[cnn4_export.py](<E:/Grade4/Final_design/codes/model_fusion/cnn4_export.py>)。参考导出方式来自 [Backbone_train/export_onnx.py](<E:/Grade4/Final_design/codes/emotion_recognition/Backbone_train/export_onnx.py>)。
+相关实现：[cnn4_export.py](cnn4_export.py)；分类模型导出接口见 [`export_onnx.py`](../emotion_recognition/backbone_train/export_onnx.py)。
 
 ### 12.1 导出的不是孤立 MLP
 
@@ -646,7 +646,7 @@ JSON、缓存复制等使用临时文件加替换；异常和 KeyboardInterrupt 
 | 类别顺序 | Neutral,Happy,Sad,Surprise,Fear,Disgust,Anger |
 | demo类型 | CNN，不是YOLO或新的Fusion类型 |
 
-[demo CNN 后端](<E:/Grade4/Final_design/codes/demo/combined/backend/expression_recognition.py>) 已执行 BGR→RGB、resize、归一化与最终 softmax。内部四次 softmax 是构造元特征，不能因此再给最后 MLP 输出加 softmax，否则 demo 会进行第二次最终 softmax，改变置信度。
+[demo CNN 后端](../demo/combined/backend/expression_recognition.py) 已执行 BGR→RGB、resize、归一化与最终 softmax。内部四次 softmax 是构造元特征，不能因此再给最后 MLP 输出加 softmax，否则 demo 会进行第二次最终 softmax，改变置信度。
 
 使用 ONNX 时不再需要原始 .pth 或外部 Facial-reco 目录；使用 CNN4Predictor 的 .pth 方式时，则仍需要四份源权重。
 
@@ -665,7 +665,7 @@ JSON、缓存复制等使用临时文件加替换；异常和 KeyboardInterrupt 
 
 ONNX 文件为 289,580,302 字节，约 289.58MB / 276.17MiB。单文件包装不等于计算量变成一个 CNN；四个骨干的运行成本仍然存在。
 
-正式产物：[best_model.onnx](<E:/Grade4/Final_design/codes/model_fusion/runs/cnn4/20261027_123757_446601_FER2013/exports/20261027_150249_340431_balanced_mlp/best_model.onnx>)。源模型与导出哈希：
+正式产物：`runs/cnn4/<run>/exports/<export>/best_model.onnx`。源模型与导出哈希：
 
 ~~~text
 best_fusion.pth SHA-256
@@ -681,13 +681,13 @@ best_model.onnx SHA-256
 
 PyTorch 能使用 CUDA，不代表 ORT 的 CUDA/cuDNN DLL 已正确加载。get_available_providers() 列出 CUDAExecutionProvider，也不证明会话和算子实际执行在 GPU。[ORT 官方说明](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html)
 
-2026-10-27 初次导出报告记录的是 CUDA 不可用、CPU验证通过。2026-10-28 完整激活 yolo 后，已实际通过同一 ONNX 的 GPU 推理。历史 export_report 未回写，这两个日期的结果不矛盾。
+`export_report.json` 记录 CPU 数值验证通过；同一 ONNX 也已完成 GPU 推理验证。两项记录对应不同的验证环境，结果不矛盾。
 
 关键差别是完整 conda 激活会把环境的 Library/bin 等目录带入 DLL 搜索路径；仅直接指定 yolo/python.exe 不等价于完整激活。复测时环境已有 cuDNN 9.14；没有在检查中安装依赖或修改系统环境。
 
 ### 13.2 已完成的补充诊断
 
-来自 2026-10-28 会话中的临时诊断记录：
+补充诊断记录：
 
 - 实际会话包含 CUDAExecutionProvider，且已完成推理，而非只建立会话。
 - 执行记录显示卷积算子事件在 CUDA 上执行；部分形状等轻型操作仍在 CPU，是正常的混合分配。
@@ -695,7 +695,7 @@ PyTorch 能使用 CUDA，不代表 ORT 的 CUDA/cuDNN DLL 已正确加载。get_
 - 关闭 TF32、采用 HEURISTIC 卷积搜索的诊断中，预热后单图 GPU 约 148ms，CPU 约 377ms。
 - demo 默认 GPU 设置另测约 79ms/张，设置与严格 FP32 诊断不同，不能混为同一组测速。
 
-以上不是正式端到端视频 benchmark；不包含人脸检测、对齐、视频解码或 Gradio 界面开销，也不保证所有机器、批次与功耗设置获得相同速度。临时 profiling 文件已清理，原始导出报告仍保留其初次验证状态。
+以上不是正式端到端视频 benchmark；不包含人脸检测、对齐、视频解码或 Gradio 界面开销，也不保证所有机器、批次与功耗设置获得相同速度。
 
 ### 13.3 前端集成状态
 
@@ -706,14 +706,13 @@ PyTorch 能使用 CUDA，不代表 ORT 的 CUDA/cuDNN DLL 已正确加载。get_
 ### 14.1 正式训练与导出
 
 ~~~powershell
-Set-Location -LiteralPath "E:\Grade4\Final_design\codes"
-conda activate yolo
+# 在项目根目录并激活包含项目依赖的环境后执行
 
 # 审计、CNN特征、候选对照、平衡MLP、测试、ONNX导出
-& "E:\Grade4\Final_design\codes\model_fusion\run_cnn4.ps1" -Device cuda
+.\model_fusion\run_cnn4.ps1 -Device cuda
 
 # 仅导出已有主实验，不重新训练
-& "E:\Grade4\Final_design\codes\model_fusion\run_cnn4.ps1" -Stage export -RunDir "E:\Grade4\Final_design\codes\model_fusion\runs\cnn4\20261027_123757_446601_FER2013" -Device cuda
+.\model_fusion\run_cnn4.ps1 -Stage export -RunDir ".\model_fusion\runs\cnn4\<run>" -Device cuda
 ~~~
 
 分阶段入口为 check、prepare、extract、train、evaluate、export、predict；all 是默认全流程。Smoke 仅工程检查，SkipExport 可跳过自动导出。
@@ -722,23 +721,23 @@ conda activate yolo
 
 | 证据/实现 | 入口 |
 |---|---|
-| 配置 | [cnn4_config.json](<E:/Grade4/Final_design/codes/model_fusion/cnn4_config.json>) |
-| 基模型真实路径与哈希 | [models.json](<E:/Grade4/Final_design/codes/model_fusion/runs/cnn4/20261027_123757_446601_FER2013/models.json>) |
-| 训练时有效配置 | [training_config.json](<E:/Grade4/Final_design/codes/model_fusion/runs/cnn4/20261027_123757_446601_FER2013/training_config.json>) |
-| 数据审计 | [data_audit.json](<E:/Grade4/Final_design/codes/model_fusion/runs/cnn4/20261027_123757_446601_FER2013/data_audit.json>) |
-| 排除样本清单 | [excluded.json](<E:/Grade4/Final_design/codes/model_fusion/runs/cnn4/20261027_123757_446601_FER2013/excluded.json>) |
-| 十三个验证对照 | [validation_report.json](<E:/Grade4/Final_design/codes/model_fusion/runs/cnn4/20261027_123757_446601_FER2013/validation_report.json>) |
-| 自然MLP训练历史 | [history](<E:/Grade4/Final_design/codes/model_fusion/runs/cnn4/20261027_123757_446601_FER2013/histories/stack_mlp_balanced_False.json>) |
-| 平衡MLP训练历史 | [history](<E:/Grade4/Final_design/codes/model_fusion/runs/cnn4/20261027_123757_446601_FER2013/histories/stack_mlp_balanced_True.json>) |
-| 最终测试报告 | [test_report.json](<E:/Grade4/Final_design/codes/model_fusion/runs/cnn4/20261027_123757_446601_FER2013/test_report.json>) |
-| 初次ONNX验证报告 | [export_report.json](<E:/Grade4/Final_design/codes/model_fusion/runs/cnn4/20261027_123757_446601_FER2013/exports/20261027_150249_340431_balanced_mlp/export_report.json>) |
-| 单元测试 | [test_cnn4.py](<E:/Grade4/Final_design/codes/model_fusion/test_cnn4.py>) |
-| 本文图表再生成 | [build_fusion_document_assets.py](<E:/Grade4/Final_design/codes/model_fusion/docs/build_fusion_document_assets.py>) |
-| 缓存特征补充诊断 | [fusion_document_diagnostics.json](<E:/Grade4/Final_design/codes/model_fusion/docs/fusion_document_diagnostics.json>) |
+| 配置 | [cnn4_config.json](cnn4_config.json) |
+| 基模型路径与哈希 | `runs/cnn4/<run>/models.json` |
+| 训练时有效配置 | `runs/cnn4/<run>/training_config.json` |
+| 数据审计 | `runs/cnn4/<run>/data_audit.json` |
+| 排除样本清单 | `runs/cnn4/<run>/excluded.json` |
+| 十三个验证对照 | `runs/cnn4/<run>/validation_report.json` |
+| 自然MLP训练记录 | `runs/cnn4/<run>/histories/stack_mlp_balanced_False.json` |
+| 平衡MLP训练记录 | `runs/cnn4/<run>/histories/stack_mlp_balanced_True.json` |
+| 最终测试报告 | `runs/cnn4/<run>/test_report.json` |
+| ONNX验证报告 | `runs/cnn4/<run>/exports/<export>/export_report.json` |
+| 单元测试 | [test_cnn4.py](test_cnn4.py) |
+| 图表生成 | [build_fusion_document_assets.py](docs/build_fusion_document_assets.py) |
+| 缓存特征补充诊断 | [fusion_document_diagnostics.json](docs/fusion_document_diagnostics.json) |
 
 已完成的十九项回归测试覆盖数据排除、标签冲突、跨划分重复、LR导出数值、缓存顺序、跨实验复用、运行隔离/日志、最终固定MLP策略，以及小型替身CNN的动态batch ONNX接口。单元测试不替代真实四模型导出验证；真实验证由 export 阶段另外完成。
 
-全部训练输出只写当前项目子目录；外部数据与 Facial-reco 权重只读。旧六模型活动代码已经移除，清理前源码在 runs/maintenance/20261027_145512_148208/source_before_cleanup.zip，历史模型、缓存、日志与报告没有删除。
+全部训练输出只写项目子目录；外部数据与基模型权重以只读方式加载。
 
 ## 15. 尚未实现的改进与推荐优先级
 
@@ -820,6 +819,6 @@ raf85
 - “只训练了一千多个参数，所以部署只需要一个轻量CNN。”
 - “GPU会话列表里出现CUDA，就证明所有算子使用GPU。”
 - “本次成绩使用了特征融合、蒸馏或端到端微调。”
-- “ONNX已经集成前端”，或“当前历史导出报告已改写为GPU通过”。
+- “ONNX已经集成前端”，或“CPU验证报告同时代表GPU验证结果”。
 
 本文的目标是准确说明已实现的工程方案及其证据，而不是把单次验证中的胜出解释成普适最优方法。

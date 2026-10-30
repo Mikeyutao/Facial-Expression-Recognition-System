@@ -1,7 +1,7 @@
 {
   "purpose": "Post-hoc diagnostics for the technical document; no model fitting or selection.",
   "documented_on": "2026-10-29",
-  "source_run": "E:/Grade4/Final_design/codes/model_fusion/runs/cnn4/20261027_123757_446601_FER2013",
+  "source_run": "model_fusion/runs/cnn4/20261027_123757_446601_FER2013",
   "source_head_sha256": "3df6f235ed2d6943caa9e62a7a1671c0e3a1b3e3cf6524fd2c431cd7115b7ae5",
   "source_prediction_files": [
     "predictions/train.npz",
