@@ -8,9 +8,10 @@ video outputs and Gradio events.
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from html import escape
 import json
+import os
 from pathlib import Path
 import threading
 import time
@@ -20,7 +21,7 @@ import uuid
 import cv2
 import numpy as np
 
-from demo.combined.backend.runner import UnifiedRunner, frame_summary
+from demo.combined.backend.runner import UnifiedRunner, build_expression_predictor, frame_summary
 
 # The high-frame-rate webcam mode keeps the camera preview in the browser and
 # only posts compressed frames here; the reply carries detections, not pixels.
@@ -42,6 +43,7 @@ class AppInfo:
         "Disgust",
         "Anger",
     )
+    model_label: str = ""
 
 
 def _media_path(value: Any) -> str:
@@ -108,12 +110,155 @@ class GradioController:
         )
         return summary
 
+    def set_expression_predictor(self, predictor: Any) -> None:
+        """Swap the expression classifier between requests; the face detector stays loaded."""
+        with self._lock:
+            self.runner.expression_predictor = predictor
+
     def process_video(self, video: Any) -> tuple[str, dict[str, Any]]:
         source = _media_path(video)
         output = self.output_dir / f"video-{uuid.uuid4().hex}.mp4"
         with self._lock:
             summary = self.runner.run_video(source, output)
         return str(output), summary
+
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_MODEL_MANIFEST = REPO_ROOT / "evaluation" / "model_candidates.json"
+# Display names for the manifest entries; unknown entries fall back to their manifest name.
+MODEL_LABELS = {
+    "fusion": "Fusion (four CNNs, stacked)",
+    "cnn-dann": "CNN (domain adaptation)",
+    "cnn-finetune-96": "CNN (Emotion-Domestic fine-tune)",
+    "cnn-rafdb-85": "CNN (RAF-DB)",
+    "cnn-65-8": "CNN (AffectNet)",
+    "yolo-rafdb": "YOLO11m (RAF-DB)",
+    "yolo-affectnet-enhanced": "YOLO11m (AffectNet)",
+}
+
+
+@dataclass(frozen=True)
+class ModelOption:
+    name: str
+    label: str
+    backend: str
+    weights: str
+    image_size: int = 224
+    architecture: str | None = None
+    drop_rate: float = 0.0
+
+
+def _same_file(left: str | Path, right: str | Path) -> bool:
+    return os.path.normcase(str(Path(left).resolve())) == os.path.normcase(str(Path(right).resolve()))
+
+
+def load_model_options(manifest: str | Path) -> list[ModelOption]:
+    """Read the expression models of an evaluation manifest, skipping entries whose weights are absent."""
+    path = Path(manifest).expanduser().resolve()
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    root = (path.parent / payload.get("root", ".")).resolve()
+    options = []
+    for entry in payload.get("candidates", []):
+        weights = Path(entry["weights"]).expanduser()
+        weights = (weights if weights.is_absolute() else root / weights).resolve()
+        if not weights.is_file():
+            continue
+        name = str(entry["name"])
+        options.append(
+            ModelOption(
+                name=name,
+                label=MODEL_LABELS.get(name, name),
+                backend=str(entry["backend"]).lower(),
+                weights=str(weights),
+                image_size=int(entry.get("image_size", 224)),
+                architecture=entry.get("architecture"),
+                drop_rate=float(entry.get("drop_rate", 0.0)),
+            )
+        )
+    return options
+
+
+def startup_model_options(args: Any) -> tuple[list[ModelOption], str]:
+    """Return the selectable models and the name of the one given on the command line."""
+    options = []
+    if args.model_manifest:
+        manifest = Path(args.model_manifest).expanduser()
+        if manifest.is_file():
+            options = load_model_options(manifest)
+        else:
+            print(f"Model manifest not found, model switching disabled: {manifest}")
+    for option in options:
+        if option.backend == args.expression_backend and _same_file(option.weights, args.expression_weights):
+            return options, option.name
+    weights = Path(args.expression_weights).expanduser().resolve()
+    startup = ModelOption(
+        name="startup",
+        label=f"{args.expression_backend}: {weights.parent.name}/{weights.name}",
+        backend=args.expression_backend,
+        weights=str(weights),
+        image_size=args.image_size,
+        architecture=args.architecture,
+        drop_rate=args.drop_rate,
+    )
+    return [startup, *options], startup.name
+
+
+class ModelSwitcher:
+    """Switch the controller's expression classifier at runtime.
+
+    Each classifier is loaded on first use and kept, so switching back is instant.
+    """
+
+    def __init__(
+        self,
+        controller: GradioController,
+        options: Sequence[ModelOption],
+        *,
+        active: str,
+        device: str = "auto",
+        loader: Any = None,
+    ):
+        self.controller = controller
+        self.options = {option.name: option for option in options}
+        if active not in self.options:
+            raise ValueError(f"Unknown active model: {active}")
+        self.active = active
+        self.device = device
+        self._loader = loader or self._build_predictor
+        self._loaded = {active: controller.runner.expression_predictor}
+        self._lock = threading.Lock()
+
+    def _build_predictor(self, option: ModelOption) -> Any:
+        return build_expression_predictor(
+            argparse.Namespace(
+                expression_backend=option.backend,
+                expression_weights=option.weights,
+                expression_device=self.device,
+                image_size=option.image_size,
+                architecture=option.architecture,
+                drop_rate=option.drop_rate,
+            )
+        )
+
+    @property
+    def current(self) -> ModelOption:
+        return self.options[self.active]
+
+    def choices(self) -> list[tuple[str, str]]:
+        return [(option.label, option.name) for option in self.options.values()]
+
+    def select(self, name: str) -> ModelOption:
+        option = self.options.get(name)
+        if option is None:
+            raise ValueError(f"Unknown model: {name}")
+        with self._lock:
+            predictor = self._loaded.get(name)
+            if predictor is None:
+                predictor = self._loader(option)
+                self._loaded[name] = predictor
+            self.controller.set_expression_predictor(predictor)
+            self.active = name
+        return option
 
 
 APP_CSS = """
@@ -507,8 +652,9 @@ def model_card_html(info: AppInfo) -> str:
     chips = "".join(
         f'<span class="fer-chip">{index} · {escape(name)}</span>' for index, name in enumerate(info.class_order)
     )
+    label = f'<span class="k">Model</span><span class="v">{escape(info.model_label)}</span>' if info.model_label else ""
     return (
-        '<div class="fer-side"><h3>Model</h3><div class="fer-kv">'
+        f'<div class="fer-side"><h3>Model</h3><div class="fer-kv">{label}'
         f'<span class="k">Detector</span><span class="v">{escape(Path(info.detector).name)}</span>'
         f'<span class="k">Backend</span><span class="v">{escape(info.expression_backend)}</span>'
         f'<span class="k">Weights</span><span class="v">{escape(Path(info.expression_model).name)}</span>'
@@ -563,7 +709,12 @@ def live_routes(controller: GradioController) -> list[Any]:
     return [Route(LIVE_FRAME_ROUTE, live_frame, methods=["POST"])]
 
 
-def create_app(controller: GradioController, info: AppInfo):
+def model_info(info: AppInfo, option: ModelOption) -> AppInfo:
+    """Card details for ``option`` with the detector of ``info``."""
+    return replace(info, expression_backend=option.backend, expression_model=option.weights, model_label=option.label)
+
+
+def create_app(controller: GradioController, info: AppInfo, models: ModelSwitcher | None = None):
     try:
         import gradio as gr
     except ImportError as exc:
@@ -591,6 +742,15 @@ def create_app(controller: GradioController, info: AppInfo):
     def on_frame(frame):
         return analyze_webcam_frame(controller, frame, class_order)
 
+    def on_model(name):
+        try:
+            option = models.select(name)
+        except Exception as exc:  # loading may fail on a missing runtime or a damaged file
+            gr.Warning(f"Could not load the selected model: {exc}")
+            return gr.update(value=models.active), model_card_html(model_info(info, models.current))
+        gr.Info(f"Expression model: {option.label}")
+        return gr.update(), model_card_html(model_info(info, option))
+
     with gr.Blocks(title="Facial Expression Recognition", analytics_enabled=False) as app:
         gr.HTML(
             '<div class="fer-band"><h1>Cross-Cultural Facial Expression Recognition</h1>'
@@ -599,7 +759,18 @@ def create_app(controller: GradioController, info: AppInfo):
         )
         with gr.Row():
             with gr.Column(scale=1, min_width=230):
-                gr.HTML(model_card_html(info))
+                switchable = models is not None and len(models.options) > 1
+                if switchable:
+                    info = model_info(info, models.current)
+                    model_select = gr.Dropdown(
+                        choices=models.choices(),
+                        value=models.active,
+                        label="Expression model",
+                        info="Applies to images, videos and the webcam. A model loads on first use.",
+                    )
+                model_card = gr.HTML(model_card_html(info))
+                if switchable:
+                    model_select.change(on_model, inputs=model_select, outputs=[model_select, model_card])
                 gr.HTML(f'<div class="fer-side fer-note"><h3>About the output</h3>{escape(DISCLAIMER)}</div>')
             with gr.Column(scale=4):
                 with gr.Tabs():
@@ -723,6 +894,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--architecture", help="Required for the CNN backend")
     parser.add_argument("--drop-rate", type=float, default=0.0)
     parser.add_argument("--image-size", type=int, default=224)
+    parser.add_argument(
+        "--model-manifest",
+        default=str(DEFAULT_MODEL_MANIFEST),
+        help="Evaluation manifest listing the expression models offered in the UI; empty disables switching",
+    )
 
     parser.add_argument("--output-dir", default="runs/gradio")
     parser.add_argument("--server-name", default="127.0.0.1")
@@ -769,7 +945,9 @@ def main(argv: Sequence[str] | None = None):
         expression_backend=args.expression_backend,
         expression_model=str(Path(args.expression_weights).expanduser().resolve()),
     )
-    app = create_app(controller, info)
+    options, active = startup_model_options(args)
+    models = ModelSwitcher(controller, options, active=active, device=args.expression_device)
+    app = create_app(controller, info, models)
     print(json.dumps({"server": f"http://{args.server_name}:{args.server_port}", **info.__dict__}, default=list))
     launch_app(app, args, controller=controller)
     return app
