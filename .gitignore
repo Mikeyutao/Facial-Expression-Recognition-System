@@ -23,3 +23,7 @@ models/model_mapping/
 daaset/RAF-DB/
 daaset/AffectNet/
 daaset/Emotion-Domestic/
+
+.*/
+outputs/
+*.zip

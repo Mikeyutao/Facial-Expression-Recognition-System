@@ -58,7 +58,6 @@
     "The saved head was evaluated with dropout disabled against existing cached probability features.",
     "The error-correlation matrix uses binary top-1 correctness/error indicators on the same test samples.",
     "Any-base-top1-correct is an oracle-expert-selection diagnostic, not an upper bound on general stacking.",
-    "These are descriptive post-hoc results, not independent statistical significance or ablation tests.",
-    "Original experiment reports, checkpoints and datasets were not modified."
+    "These are descriptive post-hoc results, not independent statistical significance or ablation tests."
   ]
 }

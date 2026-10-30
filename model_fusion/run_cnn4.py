@@ -33,6 +33,8 @@ def read_json(path):
 
 def load_config(path):
     cfg = read_json(path)
+    for key in ('dataset_root', 'weights_root'):
+        cfg[key] = str((Path(path).resolve().parent / cfg[key]).resolve())
     cfg['output_dir'] = str((HERE / cfg['output_dir']).resolve())
     cfg['cache_dir'] = str((HERE / cfg.get('cache_dir', str(Path(cfg['output_dir']) / '_cache'))).resolve())
     return cfg

@@ -1,4 +1,4 @@
-# Existing conda environment "yolo" already has these. PyTorch must match your CUDA.
+# Install in your active Python environment. PyTorch must match your CUDA setup.
 torch>=2.3
 torchvision>=0.18
 timm>=1.0.24
