@@ -169,7 +169,7 @@ Run `python -m demo.combined.e2e_validation --help` for the reproducible image/v
 - Model weights are not included.
 - The CNN training baseline still contains experiment-machine dataset and GPU settings. Update them before training.
 - P1 provides the evaluation code but no claimed benchmark numbers without the corresponding licensed datasets and trained checkpoints.
-- The six non-Fusion model results are recorded in `evaluation/REFERENCE_MODEL_RESULTS.md`; the Fusion result remains pending.
+- The CNN, DANN, YOLO and Fusion results are recorded in `evaluation/REFERENCE_MODEL_RESULTS.md`; the Fusion entry uses the filtered FER2013 held-out test split.
 - The checked cross-dataset and GPU runs are supplementary M5 benchmarks. They do not choose a single deployment model: every configured ONNX or YOLO artifact remains deployable through the common backend.
 - Expression predictions describe visible facial appearance and must not be treated as a reliable measurement of a person's internal emotional state.
 

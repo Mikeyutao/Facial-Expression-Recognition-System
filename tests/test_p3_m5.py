@@ -31,6 +31,19 @@ def write_metrics(path: Path, accuracy: float, macro_f1: float) -> None:
 
 
 class ModelComparisonTests(unittest.TestCase):
+    def test_cpu_and_gpu_manifests_include_complete_fusion_export(self):
+        root = Path(__file__).resolve().parents[1]
+        for filename, device in (
+            ("model_candidates.json", "cpu"),
+            ("model_candidates_gpu.json", "cuda"),
+        ):
+            manifest = json.loads((root / "evaluation" / filename).read_text(encoding="utf-8"))
+            fusion = next(candidate for candidate in manifest["candidates"] if candidate["name"] == "fusion")
+            self.assertEqual(fusion["backend"], "onnx")
+            self.assertEqual(fusion["weights"], "models/fusion/best_model.onnx")
+            self.assertEqual(fusion["image_size"], 224)
+            self.assertEqual(fusion["device"], device)
+
     def test_model_size_includes_onnx_external_tensor_data(self):
         import onnx
         from onnx import TensorProto, helper, numpy_helper

@@ -43,4 +43,4 @@ Fusion helps, but low resolution, ambiguous labels, and domain shift remain impo
 - Test labels are not used for model selection, but the data audit reads labels to detect duplicate-label conflicts.
 - ONNX compatibility has been tested against the actual demo CNN backend. The model has not yet been added to the frontend menu.
 - GPU execution was confirmed on 2026-10-28 after fully activating conda yolo. The older export report still records its initial CPU-only verification state.
-- Full implementation, provenance, hyperparameters and evidence: [模型Fusion技术文档](E:/Grade4/Final_design/codes/model_fusion/模型Fusion技术文档.md).
+- Full implementation, provenance, hyperparameters and evidence: [模型Fusion技术文档](模型Fusion技术文档.md).
