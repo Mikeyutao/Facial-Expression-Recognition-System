@@ -18,14 +18,20 @@ from demo.combined.gradio_app import (
     EnglishLocaleMiddleware,
     AppInfo,
     GradioController,
+    ModelOption,
+    ModelSwitcher,
     analyze_image,
     analyze_video,
     analyze_webcam_frame,
+    build_parser,
+    create_app,
     face_cards_html,
     launch_app,
     live_panel_html,
     live_routes,
+    load_model_options,
     model_card_html,
+    startup_model_options,
     video_stats_html,
 )
 from emotion_recognition.YOLO_train.labels import CLASS_NAMES
@@ -227,6 +233,93 @@ class LiveModeTests(unittest.TestCase):
         for text in ('data-fer-live="start"', 'data-fer-live="stop"', "<video", "<canvas", 'data-stat="analysis"'):
             self.assertIn(text, html)
         self.assertIn("data-fer-live", APP_HEAD)
+
+
+class ModelSwitchTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        for relative in ("models/fusion.onnx", "runs/yolo/best.pt"):
+            (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / relative).write_bytes(b"weights")
+        self.manifest = self.root / "evaluation" / "candidates.json"
+        self.manifest.parent.mkdir()
+        candidates = [
+            {"name": "fusion", "backend": "onnx", "weights": "models/fusion.onnx"},
+            {"name": "yolo-rafdb", "backend": "YOLO", "weights": "runs/yolo/best.pt", "image_size": 320},
+            {"name": "missing", "backend": "onnx", "weights": "models/absent.onnx"},
+        ]
+        self.manifest.write_text(__import__("json").dumps({"root": "..", "candidates": candidates}), encoding="utf-8")
+
+    def args(self, weights, manifest=None):
+        return build_parser().parse_args(
+            ["--detector-weights", "d.pth", "--expression-backend", "onnx", "--expression-weights", str(weights),
+             "--model-manifest", str(self.manifest if manifest is None else manifest)]
+        )
+
+    def test_manifest_entries_resolve_against_root_and_skip_missing_weights(self):
+        options = load_model_options(self.manifest)
+        self.assertEqual([option.name for option in options], ["fusion", "yolo-rafdb"])
+        self.assertEqual(options[0].label, "Fusion (four CNNs, stacked)")
+        self.assertEqual(Path(options[1].weights), (self.root / "runs/yolo/best.pt").resolve())
+        self.assertEqual((options[1].backend, options[1].image_size), ("yolo", 320))
+
+    def test_startup_model_is_matched_or_added(self):
+        options, active = startup_model_options(self.args(self.root / "models/fusion.onnx"))
+        self.assertEqual((active, len(options)), ("fusion", 2))
+
+        options, active = startup_model_options(self.args(self.root / "other.onnx"))
+        self.assertEqual(active, "startup")
+        self.assertEqual([option.name for option in options], ["startup", "fusion", "yolo-rafdb"])
+
+        options, active = startup_model_options(self.args(self.root / "other.onnx", manifest=""))
+        self.assertEqual(([option.name for option in options], active), (["startup"], "startup"))
+
+    def test_switcher_swaps_and_reuses_predictors(self):
+        initial = object()
+        runner = MagicMock(expression_predictor=initial)
+        controller = GradioController(runner, output_dir=self._tmp.name)
+        loaded = []
+
+        def loader(option):
+            loaded.append(option.name)
+            return f"predictor:{option.name}"
+
+        options = [ModelOption("a", "Model A", "onnx", "a.onnx"), ModelOption("b", "Model B", "yolo", "b.pt")]
+        switcher = ModelSwitcher(controller, options, active="a", loader=loader)
+        self.assertEqual(switcher.choices(), [("Model A", "a"), ("Model B", "b")])
+
+        self.assertEqual(switcher.select("b").label, "Model B")
+        self.assertEqual(runner.expression_predictor, "predictor:b")
+        switcher.select("a")
+        self.assertIs(runner.expression_predictor, initial)
+        switcher.select("b")
+        self.assertEqual((loaded, switcher.active), (["b"], "b"))
+        with self.assertRaises(ValueError):
+            switcher.select("unknown")
+
+    def test_app_offers_a_model_dropdown_and_names_the_active_model(self):
+        import gc
+        import warnings
+
+        controller = GradioController(MagicMock(expression_predictor=object()), output_dir=self._tmp.name)
+        options = [ModelOption("a", "Model A", "onnx", "a.onnx"), ModelOption("b", "Model B", "yolo", "b.pt")]
+        switcher = ModelSwitcher(controller, options, active="b", loader=lambda option: object())
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", category=ResourceWarning)
+            app = create_app(controller, AppInfo("detector.pth", "onnx", "a.onnx"), switcher)
+            try:
+                components = app.get_config_file()["components"]
+                dropdown = next(item for item in components if item["type"] == "dropdown")
+                self.assertEqual(dropdown["props"]["value"], "b")
+                self.assertEqual([choice[1] for choice in dropdown["props"]["choices"]], ["a", "b"])
+                cards = [item["props"].get("value", "") for item in components if item["type"] == "html"]
+                self.assertTrue(any("Model B" in card and "b.pt" in card for card in cards))
+            finally:
+                app.close()
+                del app
+                gc.collect()
 
 
 if __name__ == "__main__":
