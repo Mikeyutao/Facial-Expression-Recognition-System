@@ -12,6 +12,7 @@ The repository is being developed in four rounds. P0 established the environment
 | M2 | RetinaFace network, detection, cropping and alignment | `Pytorch_Retinaface/`, `demo/combined/backend/` |
 | M3 | YOLO training, class-imbalance experiments, inference and ONNX export | `emotion_recognition/YOLO_train/` |
 | M4 | CNN training, fine-tuning and domain adaptation | `emotion_recognition/backbone_train/` |
+| Fusion | Four frozen CNNs, balanced MLP stacking, evaluation and complete ONNX export | `model_fusion/` |
 | M5 | Environment, unified evaluation, model comparison, backend runner and Gradio integration | `env_check.py`, `evaluation/`, `demo/combined/backend/runner.py`, `demo/combined/gradio_app.py` |
 
 ## Shared model interface
@@ -40,6 +41,7 @@ Facial-Expression-Recognition-System/
 │   ├── YOLO_train/                      # M3: YOLO training and inference
 │   └── backbone_train/                  # M4: CNN training and adaptation
 ├── evaluation/                          # M5: common metrics and model adapters
+├── model_fusion/                        # Four-CNN fusion training and ONNX export
 ├── tests/                               # Unit and integration-interface checks
 ├── env_check.py                         # M5: environment and module diagnostics
 ├── requirements.txt                     # M5: P0 Python dependencies
@@ -163,13 +165,19 @@ python -m demo.combined.gradio_app `
 
 Run `python -m demo.combined.e2e_validation --help` for the reproducible image/video acceptance command. Full examples are documented in `demo/combined/README.md`.
 
+## Four-CNN fusion
+
+The [fusion module](model_fusion/README.md) combines four frozen CNNs with a class-balanced MLP and exports the complete image-to-logits pipeline as one ONNX model. It provides data auditing, cached prediction extraction, thirteen validation comparisons, final testing and export validation. Its README includes environment setup, configurable relative data/weight paths and staged run commands.
+
+On the local audited, filtered FER2013 test split (3,557 images), the final fusion achieves **Accuracy 59.04%, Macro F1 52.11% and Macro Recall 57.55%**. These scores use the fusion protocol documented in the [technical document](model_fusion/FUSION_TECHNICAL_DOCUMENTATION.md). The [development guide](model_fusion/FUSION_DEVELOPMENT_GUIDE.md) describes module responsibilities and interface contracts.
+
 ## Current limitations
 
 - Dataset files are not included and must be obtained under their respective licences.
 - Model weights are not included.
 - The CNN training baseline still contains experiment-machine dataset and GPU settings. Update them before training.
 - P1 provides the evaluation code but no claimed benchmark numbers without the corresponding licensed datasets and trained checkpoints.
-- The six non-Fusion model results are recorded in `evaluation/REFERENCE_MODEL_RESULTS.md`; the Fusion result remains pending.
+- The six non-Fusion model results are recorded in `evaluation/REFERENCE_MODEL_RESULTS.md`. Fusion scores use the separate filtered FER2013 protocol described above and should not be directly ranked against results from different datasets or splits.
 - The checked cross-dataset and GPU runs are supplementary M5 benchmarks. They do not choose a single deployment model: every configured ONNX or YOLO artifact remains deployable through the common backend.
 - Expression predictions describe visible facial appearance and must not be treated as a reliable measurement of a person's internal emotional state.
 

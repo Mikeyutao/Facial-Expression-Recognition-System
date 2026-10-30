@@ -1,6 +1,6 @@
 {
-  "dataset_root": "E:/NUS/semester1/课程/Pattern Recognition Systems/project/datasets（数据集）",
-  "weights_root": "E:/NUS/semester1/课程/Pattern Recognition Systems/project/Facial-reco",
+  "dataset_root": "../datasets",
+  "weights_root": "../weights",
   "dataset": "FER2013/images_by_split",
   "dataset_name": "FER2013",
   "output_dir": "runs/cnn4",

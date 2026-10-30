@@ -1,80 +1,207 @@
-# 四个 CNN 的表情识别融合
+# Four-CNN Facial Expression Fusion
 
-本目录只维护当前四 CNN 原生 PyTorch 训练与完整 ONNX 导出流程，不再维护旧六模型/YOLO/ViT 融合入口。
+This module trains a **class-balanced MLP stacking head** on predictions from four frozen PyTorch CNNs and exports the complete image-to-logits pipeline as one self-contained ONNX model. Equal averaging, learned averaging, logistic regression and an unweighted MLP provide experimental comparisons. The final model is fixed to `stack_mlp/balanced=True`.
 
-最终模型固定为**类别平衡 MLP stacking**。等权平均、加权平均、LR、非平衡 MLP 保留为实验对照，不再自动替换最终模型。
+On the audited, filtered FER2013 test split, the final fusion achieves **Accuracy 59.04%, Macro F1 52.11% and Macro Recall 57.55%**. These results describe the local filtered protocol and are not directly interchangeable with unfiltered official FER2013 scores.
 
-完整原理、基模型与数据溯源、训练技巧、十三组对照和结果分析见 [模型Fusion技术文档](<E:/Grade4/Final_design/codes/model_fusion/模型Fusion技术文档.md>)；视频介绍可使用 [约90秒英文讲稿](<E:/Grade4/Final_design/codes/model_fusion/Model_Fusion_90s_Speech_EN.md>)。文档及图表依据现有实验整理，不会重新训练模型。
+See the [technical document](FUSION_TECHNICAL_DOCUMENTATION.md) for model and dataset provenance, training details, all thirteen validation comparisons and result analysis, and the [development guide](FUSION_DEVELOPMENT_GUIDE.md) for implementation contracts.
 
-## 直接运行
+## Environment and configuration
 
-在项目根目录 E:\Grade4\Final_design\codes 的 PowerShell 中执行：
+Run the commands below from the repository root with your Python environment activated. Install a PyTorch build appropriate for your device, then install the fusion dependencies:
 
-~~~powershell
-# 正式训练：审计 → 缓存四模型预测 → 融合训练/验证 → 测试 → 完整ONNX导出
+```powershell
+python -m pip install -r model_fusion/requirements_cnn4.txt
+```
+
+The dependency file uses `onnxruntime-gpu` for CUDA inference. For a CPU-only installation, replace that dependency with `onnxruntime`; install only one ONNX Runtime package. Activate the environment before running GPU inference so that its CUDA/cuDNN libraries are available. The PowerShell launcher uses `python` from `PATH` by default and accepts an explicit interpreter with `-Python`.
+
+Edit [cnn4_config.json](cnn4_config.json) to match your data and checkpoint locations:
+
+| Setting | Default | Resolution |
+|---|---|---|
+| `dataset_root` | `../datasets` | Relative to the configuration file; defaults to the repository's `datasets/` directory |
+| `weights_root` | `../weights` | Relative to the configuration file; defaults to the repository's `weights/` directory |
+| `dataset` | `FER2013/images_by_split` | Relative to `dataset_root` |
+| `exclude_datasets` | `AffectNet_2026`, `emotion-domestic`, `RAF-DB` | Reference directories under `dataset_root` for overlap filtering |
+| `models[].checkpoint` | See the checkpoint table below | Relative to `weights_root`, unless absolute |
+| `output_dir` | `runs/cnn4` | Relative to `model_fusion/` |
+| `cache_dir` | `runs/cnn4/_cache` | Relative to `model_fusion/` |
+
+Absolute data and weight roots are also supported for private local configurations. The committed roots are example locations: datasets and trained weights must be supplied separately. Keep the actual base-model training-data references in `exclude_datasets` when changing the fusion dataset. External inputs are read-only; outputs must stay in a repository subdirectory.
+
+Expected data layout:
+
+```text
+datasets/
+├── FER2013/images_by_split/
+│   ├── train/<class>/<image>
+│   ├── val/<class>/<image>
+│   └── test/<class>/<image>
+├── AffectNet_2026/<split>/<class>/<image>
+├── emotion-domestic/<split>/<class>/<image>
+└── RAF-DB/<split>/<class>/<image>
+```
+
+Class aliases such as Happy/Happiness, Sad/Sadness and Angry/Anger are normalized to the fixed label order; folder alphabetical order does not define class IDs.
+
+## Run the pipeline
+
+```powershell
+# Validate paths, load each CNN and check batch=2 inference.
+.\model_fusion\run_cnn4.ps1 -Stage check -Device cuda
+
+# Audit, extract predictions, train, evaluate and export ONNX.
 .\model_fusion\run_cnn4.ps1 -Device cuda
 
-# 只导出现有完整实验，不重新训练
-.\model_fusion\run_cnn4.ps1 -Stage export -RunDir ".\model_fusion\runs\cnn4\20261027_123757_446601_FER2013" -Device cuda
+# Train and evaluate without automatic ONNX export.
+.\model_fusion\run_cnn4.ps1 -Device cuda -SkipExport
 
-# 小样本流程验证（不会导出为正式模型）
+# Small pipeline check: eight images per class per split by default.
 .\model_fusion\run_cnn4.ps1 -Smoke -Device cuda
-~~~
 
-默认使用 conda 的 yolo Python，推理批次为 8；每次训练新建北京时间时间戳目录。
-当前数据：E:\NUS\semester1\课程\Pattern Recognition Systems\project\datasets（数据集）\FER2013\images_by_split。
-基模型权重仍只读外部 Facial-reco 目录，不会修改或删除源数据和源权重。
+# Use an explicit interpreter or an alternative configuration.
+.\model_fusion\run_cnn4.ps1 -Python .\.venv\Scripts\python.exe -Config .\model_fusion\cnn4_config.json -Device cpu
+```
 
-## 当前模型与流程
+If PowerShell execution policy prevents running the launcher, use the Python entry point:
 
-四个冻结 .pth CNN：AffectNet ConvNeXt66、Fine-tune96 EfficientNetV2-S、DANN EfficientNetV2-S、RAF85 MobileNetV3-Large。
+```powershell
+python -u model_fusion/run_cnn4.py --device cuda
+```
 
-~~~text
-有标签人脸图像 → 四个冻结CNN → 各7维logits → 各自softmax
-             → 拼接28维概率并缓存 → 平衡MLP（28→32→7）
-~~~
+`-Device auto` selects CUDA when available, otherwise CPU. Explicitly requesting CUDA fails if PyTorch cannot use it. Dataset scanning and hashing use CPU and disk; CNN extraction and MLP training use the selected device; logistic regression and averaging-weight optimization use CPU. ONNX tracing runs on CPU, followed by CPU validation and an additional CUDA check when requested.
 
-训练集拟合；验证 Macro-F1 决定 MLP 最佳轮次；测试集报告最终融合模型及四个基模型基线。
-平衡通过训练损失的逆类别频次权重实现，不改变验证/测试集分布。
-详细数据审计、恢复命令、历史指标见 [CNN4运行方案.md](CNN4运行方案.md)。
+The default CNN image batch size is 8, with DataLoader workers set to 0 and four hashing/PyTorch threads. Change the image batch size with `-BatchSize`; it is separate from the MLP feature batch size of 256. Smoke runs use a reduced audit, cannot establish experimental results and cannot be exported as formal models.
 
-## ONNX 与 demo 的约定
+## Staged runs, resuming and prediction
 
-导出的是**包含四个CNN及融合头的单个自包含模型**，不是输入28维特征的孤立融合头：
+```powershell
+.\model_fusion\run_cnn4.ps1 -Stage prepare
+.\model_fusion\run_cnn4.ps1 -Stage extract -Device cuda
+.\model_fusion\run_cnn4.ps1 -Stage train -Device cuda
+.\model_fusion\run_cnn4.ps1 -Stage evaluate
+.\model_fusion\run_cnn4.ps1 -Stage export -Device cuda
 
-| 接口 | 约定 |
+# Export a specific completed experiment without training again.
+.\model_fusion\run_cnn4.ps1 -Stage export -RunDir .\model_fusion\runs\cnn4\20261027_123757_446601_FER2013 -Device cuda
+
+# Predict an already cropped face using a trained .pth fusion bundle.
+.\model_fusion\run_cnn4.ps1 -Stage predict -RunDir .\model_fusion\runs\cnn4\20261027_123757_446601_FER2013 -Image .\face.jpg -Device cpu
+```
+
+`prepare` starts an experiment. Subsequent stages default to the latest run for the same dataset and mode; `-RunDir` selects an exact run. Unless `-Config` is supplied, continuation uses that run's configuration snapshot. Repeating training on a trained or partially trained run creates a new experiment and reuses audited inputs where applicable. The `train` stage itself does not export: follow it with `evaluate` and `export`.
+
+All full runs and exports use separate UTC+8 timestamps with microseconds and collision protection. Logs record each invocation, configuration overrides, errors and interruptions. Continuation checks can mark a terminated process as `aborted`. Matching model, sample and preprocessing signatures allow prediction reuse across experiments.
+
+## Models and training
+
+The following checkpoint paths are relative to `weights_root`:
+
+| ID | Backbone | Training source | Checkpoint |
+|---|---|---|---|
+| `affectnet66` | `convnext_tiny` | AffectNet | `Efficientnet_train/runs/20260311-175736(66)/models/best_model.pth` |
+| `finetune96` | `tf_efficientnetv2_s` | AffectNet, then Domestic fine-tuning | `Efficientnet_train/runs/20260313-173452_ft_domestic_96/models/best_model.pth` |
+| `dann` | `tf_efficientnetv2_s` | Supervised AffectNet/Domestic domain-adversarial training | `Efficientnet_train/runs/20260415-184053_domain_adaption/models/best_model.pth` |
+| `raf85` | `mobilenetv3_large_100` | RAF-DB | `Efficientnet_train/runs/20260112-152619_85%/models/best_model.pth` |
+
+All CNNs remain in evaluation mode with gradients disabled. Extraction loads one CNN at a time and uses only the DANN classification backbone. Loading checks parameter names and shapes, without importing external training scripts or downloading pretrained weights.
+
+```text
+Cropped face -> RGB / resize 224 / ImageNet normalization
+             -> four frozen CNNs -> four seven-class logits
+             -> separate softmax -> concatenate 28 probabilities
+             -> balanced MLP: Linear(28,32), GELU, Dropout(0.3), Linear(32,7)
+```
+
+The MLP uses AdamW with learning rate 0.001, weight decay 0.001, at most 100 epochs and early-stopping patience 12. Validation Macro F1 selects its checkpoint. Training cross-entropy is weighted by `N / (7 * class_count)`, without additional balanced sampling; validation and test distributions stay intact.
+
+Thirteen fusion configurations are compared: one equal average, two learned averages, eight logistic regressions (`C=0.01, 0.1, 1, 10`, each unweighted/balanced), and two MLPs. `best_fusion.pth` is always the balanced MLP. `validation_report.json` distinguishes `selected` from `comparison_best`; test scores do not select a method or checkpoint. This is holdout stacking/blending with pretrained frozen experts. Target-domain CNN fine-tuning would require independent meta-training data or out-of-fold predictions.
+
+## Data audit and final experiment
+
+The audit scans the base-data reference directories and fusion splits. It uses source filenames, file hashes and decoded-pixel hashes to filter recognized overlap and conflicting labels. Fusion duplicates are retained in the priority order test, validation, training. Images are excluded from manifests rather than deleted. Missing reference directories or unreadable reference images stop formal preparation.
+
+| FER2013 split | Before audit | Retained in the reported experiment | Purpose |
+|---|---:|---:|---|
+| train | 28,709 | 26,912 | Fit fusion heads |
+| val | 3,589 | 3,508 | Compare candidates and select MLP epochs |
+| test | 3,589 | 3,557 | Evaluate the frozen final head and four baselines |
+
+Counts for a new run are recorded in `data_audit.json`. Audit conflict detection reads test labels, although fitting, early stopping and method selection do not use them. Source grouping can exclude valid faces from the same photograph and does not establish identity independence across different crops or encodings. FER2013's mostly 48x48 grayscale images are enlarged to 224x224 without recovering detail. Small MMAFEDB samples are also low resolution; changing dataset names alone does not resolve this limitation.
+
+| Model | Accuracy | Macro F1 | Macro Recall |
+|---|---:|---:|---:|
+| AffectNet66 | 32.81% | 30.44% | 36.53% |
+| Fine-tune96 | 51.36% | 44.80% | 48.74% |
+| DANN | 53.11% | 46.62% | 51.49% |
+| RAF85 | 40.99% | 37.06% | 39.67% |
+| **Balanced MLP fusion** | **59.04%** | **52.11%** | **57.55%** |
+
+The fusion improves accuracy by 5.93 percentage points over DANN on the same filtered test set. Source-domain identifiers such as 66, 85 and 96 do not describe FER2013 performance. Class balancing trades overall accuracy against class coverage; the model does not establish universal cross-dataset superiority.
+
+![Validation curves](docs/fusion_validation_curves.png)
+
+![Test comparison](docs/fusion_test_comparison.png)
+
+## ONNX and demo contract
+
+The exported graph includes **all four CNNs and the fusion head**, with embedded weights and no external `.pth` dependency.
+
+| Interface | Contract |
 |---|---|
-| 输入 input | float32，动态 [N,3,224,224]，RGB、ImageNet归一化 |
-| 输出 output | float32，动态 [N,7]，原始logits |
-| 类别顺序 | Neutral, Happy, Sad, Surprise, Fear, Disgust, Anger |
-| 最终softmax | 由demo后端执行一次，ONNX输出端不包含它 |
-| 图外步骤 | 人脸检测、对齐、resize、颜色转换与归一化 |
+| Input `input` | float32, dynamic `[N,3,224,224]`, RGB with ImageNet normalization already applied |
+| Output `output` | float32, dynamic `[N,7]`, raw fusion logits |
+| Class order | Neutral, Happy, Sad, Surprise, Fear, Disgust, Anger |
+| Final softmax | Applied once by the demo backend, outside ONNX |
+| Outside the graph | Face detection/alignment, resize, color conversion and normalization |
 
-ONNX使用opset 17，适配当前 demo/combined/backend/expression_recognition.py 的 CNN 分支。
-当前**仅导出和验证接口，没有修改或集成 frontend_demo.py**。
+Export uses opset 17, FP32 and a dynamic batch axis. It validates graph structure, CPU random batches 1/2, real validation-face batches 1/2/7, PyTorch/ORT and sequential-fusion numerical equivalence, and the actual [CNN demo backend](../demo/combined/backend/expression_recognition.py). CUDA checks confirm actual provider activation and numerical agreement; an unavailable provider is recorded explicitly, and numerical mismatch fails validation. Only validated artifacts receive the published filename and latest-export pointer.
 
-每次导出保存到本实验 exports/时间戳_balanced_mlp/，包含 best_model.onnx、export_report.json、model_contract.json。
-本实验 latest_export.json 指向最近一次验证成功的模型。重复导出不会覆盖旧文件。
+The recorded model is 289,580,302 bytes (about 290 MB). CPU checks have maximum logit error about `4.77e-6` and maximum probability error about `7.75e-7`; real demo-backend CPU and GPU inference have been verified. GPU diagnostic settings and latency limits are documented in the [technical document](FUSION_TECHNICAL_DOCUMENTATION.md#13-gpu-validation-and-integration-boundaries). Provider availability alone does not demonstrate GPU execution.
 
-当前正式实验已完成导出：约290MB，CPU及真实demo后端数值校验通过。
-2026-10-27初次导出时，ORT因cuDNN DLL加载问题仅验证了CPU；2026-10-28完整激活conda yolo后，同一ONNX已通过真实demo后端的GPU推理验证。
-历史export_report.json保留初次CPU-only记录，没有回写为GPU通过；详细诊断边界见技术文档第13节。运行GPU推理前应执行conda activate yolo，使环境运行库路径生效。
-本次文档整理未安装依赖或改动conda/系统CUDA，也没有集成demo。
+The contract matches the demo's CNN branch. Fusion still needs to be selected/configured in the frontend; the exporter validates the backend without launching the UI. Four CNNs remain part of inference, even when packaged as a single ONNX file.
 
-## 文件说明
+## Outputs and source files
 
-| 文件 | 用途 |
+```text
+model_fusion/runs/cnn4/
+├── <timestamp>_FER2013/
+│   ├── config.snapshot.json / config.resolved.json / training_config.json
+│   ├── environment.json / models.json / run_info.json
+│   ├── logs/
+│   ├── candidates/ / histories/
+│   ├── predictions/
+│   ├── *.manifest.json / data_audit.json / excluded.json
+│   ├── best_fusion.pth / stack_lr.pth
+│   ├── validation_report.json / test_report.json / test_confusion.png
+│   ├── latest_export.json
+│   └── exports/<timestamp>_balanced_mlp/
+│       ├── best_model.onnx
+│       ├── export_report.json
+│       └── model_contract.json
+├── latest_FER2013.json
+└── _cache/
+```
+
+Run artifacts are local and excluded from Git. The two documentation figures and [diagnostic summary](docs/fusion_document_diagnostics.json) are committed. Its `source_run` is relative to the repository root.
+
+| File | Purpose |
 |---|---|
-| run_cnn4.ps1 / run_cnn4.py | 唯一启动入口与阶段编排 |
-| cnn4_config.json | 数据、权重、批次及训练配置 |
-| cnn4_data.py / cnn4_runs.py | 只读数据审计、时间戳实验、缓存与日志 |
-| cnn4_runtime.py | 冻结CNN、融合头及.pth推理 |
-| cnn4_export.py | 完整ONNX导出、数值与真实demo后端验证 |
-| config.py | 标签别名、顺序和归一化常量，无导入副作用 |
-| test_cnn4.py | 回归测试 |
-| requirements_cnn4.txt | 环境依赖 |
+| [run_cnn4.ps1](run_cnn4.ps1), [run_cnn4.py](run_cnn4.py) | Launcher and stage orchestration |
+| [cnn4_config.json](cnn4_config.json) | Dataset, weight, batch and experiment settings |
+| [cnn4_data.py](cnn4_data.py), [cnn4_runs.py](cnn4_runs.py) | Read-only audit, timestamped runs, caches and logs |
+| [cnn4_runtime.py](cnn4_runtime.py) | Frozen CNNs, fusion heads and `.pth` prediction |
+| [cnn4_export.py](cnn4_export.py) | Complete ONNX export, numerical and demo-backend validation |
+| [config.py](config.py) | Label aliases/order and normalization constants; side-effect-free import |
+| [test_cnn4.py](test_cnn4.py) | Regression checks |
+| [requirements_cnn4.txt](requirements_cnn4.txt) | Dependencies |
+| [docs/build_fusion_document_assets.py](docs/build_fusion_document_assets.py) | Rebuild figures from local experiment reports |
 
-实现细节见 [模型融合开发指南.md](模型融合开发指南.md)。
+Run the regression tests from the repository root:
 
-旧六模型代码已从活动目录移除；历史训练产物、日志和缓存均保留。
-清理前源码及文档备份位于 runs/maintenance/20261027_145512_148208/source_before_cleanup.zip。
+```powershell
+python -X utf8 -m unittest discover -s model_fusion -p test_cnn4.py -v
+```
+
+Small substitute CNNs test the dynamic ONNX contract. Real four-model numerical validation belongs to the export stage.

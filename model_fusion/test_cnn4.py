@@ -16,7 +16,7 @@ from sklearn.linear_model import LogisticRegression
 from cnn4_data import filter_records, source_key, write_json, inventory
 from cnn4_runtime import meta_probabilities, sha256_file
 from cnn4_runs import choose_run, new_run, run_session, shared_cache
-from run_cnn4 import cache_signature, extract, load_features, validate_run_dataset, select_final_candidate
+from run_cnn4 import cache_signature, extract, load_config, load_features, validate_run_dataset, select_final_candidate
 from cnn4_export import (CNN4BalancedMLP, check_session_contract, cpu_session,
                           require_balanced_mlp, stable_softmax, write_onnx)
 from cnn4_runtime import make_mlp
@@ -105,6 +105,26 @@ class RunManagementTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+    def test_input_roots_are_relative_to_config_file(self):
+        config_dir = self.root / 'configuration'
+        config_dir.mkdir()
+        path = config_dir / 'cnn4.json'
+        write_json(path, dict(self.cfg, dataset_root='../data', weights_root='../weights'))
+        cfg = load_config(path)
+        self.assertEqual(Path(cfg['dataset_root']), (config_dir / '../data').resolve())
+        self.assertEqual(Path(cfg['weights_root']), (config_dir / '../weights').resolve())
+        self.assertEqual(cfg['output_dir'], self.cfg['output_dir'])
+
+    def test_resolved_input_roots_survive_snapshot_relocation(self):
+        cfg = dict(self.cfg, weights_root=str(self.root / 'weights'))
+        write_json(self.config_path, cfg)
+        resolved = load_config(self.config_path)
+        snapshot = self.root / 'experiment' / 'config.resolved.json'
+        write_json(snapshot, resolved)
+        continued = load_config(snapshot)
+        self.assertEqual(continued['dataset_root'], cfg['dataset_root'])
+        self.assertEqual(continued['weights_root'], cfg['weights_root'])
 
     def test_timestamp_collision_does_not_overwrite(self):
         with patch('cnn4_runs.now', return_value=datetime(2026, 10, 27, tzinfo=timezone.utc)):
