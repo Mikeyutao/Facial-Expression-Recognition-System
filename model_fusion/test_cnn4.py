@@ -177,15 +177,22 @@ class RunManagementTests(unittest.TestCase):
         base = Path(self.cfg['output_dir'])
         base.mkdir(parents=True)
         old = base / 'hashes.sqlite'
-        with sqlite3.connect(old) as db:
+        db = sqlite3.connect(old)
+        try:
             db.execute('CREATE TABLE hashes (path TEXT PRIMARY KEY, size INTEGER, '
                        'mtime INTEGER, raw TEXT, pixels TEXT, error TEXT)')
             db.execute('INSERT INTO hashes VALUES (?,?,?,?,?,?)', ('old.png', 1, 2, 'raw', 'pixels', ''))
+            db.commit()
+        finally:
+            db.close()
         before = sha256_file(old)
         new = shared_cache(self.cfg)
         shared_cache(self.cfg)
-        with sqlite3.connect(new) as db:
+        db = sqlite3.connect(new)
+        try:
             self.assertEqual(db.execute('SELECT count(*) FROM hashes').fetchone()[0], 1)
+        finally:
+            db.close()
         self.assertEqual(sha256_file(old), before)
 
     def test_abruptly_ended_run_is_recorded_before_continuation(self):
