@@ -5,6 +5,7 @@ Output: float32 [N,7] RAW logits; the demo applies the final softmax.
 """
 import gc
 import importlib.util
+import inspect
 import json
 from pathlib import Path
 import time
@@ -85,12 +86,24 @@ def write_onnx(model, path, metadata=None):
     if path.exists():
         raise FileExistsError(f'Refusing to overwrite ONNX: {path}')
     print(f'Exporting full CNN4 + balanced MLP graph; opset={OPSET_VERSION}', flush=True)
+    export_args = {
+        'export_params': True,
+        'opset_version': OPSET_VERSION,
+        'do_constant_folding': True,
+        'input_names': ['input'],
+        'output_names': ['output'],
+        'dynamic_axes': {'input': {0: 'batch_size'}, 'output': {0: 'batch_size'}},
+        'training': torch.onnx.TrainingMode.EVAL,
+        'verbose': False,
+    }
+    # PyTorch 2.6+ defaults to the dynamo exporter, which may externalize
+    # parameters for large ensembles. The validated deployment artifact is a
+    # single self-contained ONNX file, so retain the legacy exporter when the
+    # installed PyTorch version exposes this option.
+    if 'dynamo' in inspect.signature(torch.onnx.export).parameters:
+        export_args['dynamo'] = False
     torch.onnx.export(
-        model.eval().cpu(), torch.zeros(1, 3, 224, 224), str(path), export_params=True,
-        opset_version=OPSET_VERSION, do_constant_folding=True,
-        input_names=['input'], output_names=['output'],
-        dynamic_axes={'input': {0: 'batch_size'}, 'output': {0: 'batch_size'}},
-        training=torch.onnx.TrainingMode.EVAL, verbose=False,
+        model.eval().cpu(), torch.zeros(1, 3, 224, 224), str(path), **export_args,
     )
     graph = onnx.load(str(path), load_external_data=False)
     if any(t.data_location == onnx.TensorProto.EXTERNAL for t in graph.graph.initializer):

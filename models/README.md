@@ -1,14 +1,24 @@
 # Local model inventory
 
-Model binaries are kept locally and ignored by Git.  This inventory records
-the model mapping and paths used by the unified evaluation tools.
+Model binaries are supplied separately and ignored by Git. This inventory records
+the model mapping and paths used by the demonstration and unified evaluation tools.
 Do not treat a folder name or a training metric as a comparable benchmark;
 all candidates must be evaluated on the same local splits with
 `evaluation.cli`.
 
-The source model packages are stored locally at
-`emotion_recognition/ONNX_models/source_archives/ONNX_models.zip` and
-`runs/yolo/source_archives/weights.zip`.
+The root of the submitted `Models.zip` directly contains the original
+`RetinaFace_model`, `ONNX_models`, and `YOLO_models` directories. There is no
+additional Models directory inside the archive. Extract it separately from the
+code archive, then follow the model-path mapping and PowerShell copy commands in
+the root `README.md`. This keeps the three extracted model folders unchanged.
+Keep every `.onnx.data` file beside its matching `.onnx` file.
+
+## Face detectors
+
+| Detector | Local path | Use |
+| --- | --- | --- |
+| RetinaFace MobileNet0.25 | `Pytorch_Retinaface/trained_models/mobilenet0.25_Final.pth` | Default detector; launch with `--network mobile0.25`. |
+| RetinaFace ResNet50 | `Pytorch_Retinaface/trained_models/Resnet50_Final.pth` | Optional larger detector; launch with `--network resnet50`. |
 
 ## Candidates
 
@@ -39,6 +49,8 @@ their source-specific class names and ordering into the project order:
 ## SHA-256 checksums
 
 ```text
+2979b33ffafda5d74b6948cd7a5b9a7a62f62b949cef24e95fd15d2883a65220  Pytorch_Retinaface/trained_models/mobilenet0.25_Final.pth
+6d1de9c2944f2ccddca5f5e010ea5ae64a39845a86311af6fdf30841b0a5a16d  Pytorch_Retinaface/trained_models/Resnet50_Final.pth
 95946a638f8c08e816742d7c9994a97c992e8db2feec17b34947dd0f61a97e16  models/fusion/best_model.onnx
 664f00771e987ef1a51c54709bf3fa8d0aff117b3d96a4795c322d0a86c7f1cd  emotion_recognition/ONNX_models/ONNX_65_8/best_model.onnx
 9b8935da01e877eabc4e124a4a9d12d1b80519605270714f479ece80a735c60b  emotion_recognition/ONNX_models/ONNX_65_8/best_model.onnx.data

@@ -31,7 +31,9 @@ def local_output(path):
 def write_json(path, value):
     path = Path(path)
     local_output(path.parent)
-    temp = path.with_suffix(path.suffix + f'.{uuid4().hex}.tmp')
+    # Keep the temporary filename short so atomic writes also work from deep
+    # Windows checkout paths that approach the legacy MAX_PATH limit.
+    temp = path.parent / f'.{uuid4().hex}.tmp'
     with temp.open('w', encoding='utf-8') as f:
         json.dump(value, f, ensure_ascii=False, indent=2)
     temp.replace(path)

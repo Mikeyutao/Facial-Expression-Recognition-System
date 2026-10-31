@@ -6,6 +6,8 @@
 
 import os
 import sys
+import argparse
+from pathlib import Path
 import torch
 import torch.nn as nn
 import timm
@@ -21,9 +23,9 @@ NUM_CLASSES = 7
 MODEL_NAME = "mobilenetv3_large_100"
 DROP_RATE = 0.5
 
-# 输入输出路径配置
-INPUT_MODEL_PATH = "E:\\Grade4\\Final_design\\codes\\emotion_recognition\\Backbone_train\\runs\\20260112-152619\\models\\best_model.pth"
-OUTPUT_ONNX_DIR = "E:\\Grade4\\Final_design\\codes\\emotion_recognition\\ONNX_models\\RAF_DB_85"
+# 输出路径默认为仓库内的模型目录；输入 checkpoint 必须通过命令行指定。
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_OUTPUT_ONNX_DIR = PROJECT_ROOT / "emotion_recognition" / "ONNX_models" / "RAF_DB_85"
 
 # ONNX 导出配置
 OPSET_VERSION = 11
@@ -211,28 +213,31 @@ def compare_pytorch_onnx(model, onnx_path):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Export a trained PyTorch classifier to ONNX")
+    parser.add_argument("model_path", help="Path to the trained .pth checkpoint")
+    parser.add_argument(
+        "--output-dir",
+        default=str(DEFAULT_OUTPUT_ONNX_DIR),
+        help="Directory for the exported ONNX model",
+    )
+    args = parser.parse_args()
+
     print("=" * 60)
     print("PyTorch to ONNX Export Script")
     print("=" * 60)
     
     # 创建输出目录
-    os.makedirs(OUTPUT_ONNX_DIR, exist_ok=True)
-    print(f"\nOutput directory: {OUTPUT_ONNX_DIR}")
-    
-    # 支持命令行参数指定模型路径（移到检查之前）
-    model_path = INPUT_MODEL_PATH
-    if len(sys.argv) > 1:
-        model_path = sys.argv[1]
-        print(f"Using model path from command line: {model_path}")
+    output_dir = Path(args.output_dir).expanduser().resolve()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    print(f"\nOutput directory: {output_dir}")
+
+    model_path = str(Path(args.model_path).expanduser().resolve())
+    print(f"Using model path from command line: {model_path}")
     
     # 检查输入模型路径
     if not os.path.exists(model_path):
         print(f"\n⚠ Warning: Model path does not exist: {model_path}")
-        print("Please update INPUT_MODEL_PATH in this script to your actual model path")
-        print("\nAvailable options:")
-        print("  1. Update INPUT_MODEL_PATH variable at the top of this script")
-        print("  2. Or run with command line argument:")
-        print(f"     python export_onnx.py /path/to/your/model.pth")
+        print("Run the script with a valid checkpoint path.")
         sys.exit(1)
     
     # 创建模型
@@ -244,7 +249,7 @@ def main():
     # 生成输出文件名
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     model_name = os.path.basename(model_path).replace('.pth', '')
-    output_onnx_path = os.path.join(OUTPUT_ONNX_DIR, f"{model_name}.onnx")
+    output_onnx_path = str(output_dir / f"{model_name}.onnx")
     
     # 导出 ONNX
     export_to_onnx(model, output_onnx_path)
